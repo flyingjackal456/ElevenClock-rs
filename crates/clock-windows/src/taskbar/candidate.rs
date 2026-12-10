@@ -86,7 +86,7 @@ pub fn select(
             && (layout == Layout::SplitClock || only_clock_text(index)))
         .then_some((index, e, layout))
     });
-    let (index, candidate, layout) = found.next()?;
+    let (index, candidate, _layout) = found.next()?;
     if found.next().is_some() {
         return None; // Ambiguous: never pick one.
     }
@@ -100,15 +100,16 @@ pub fn select(
         .map(|(_, e)| e)
         .collect();
     let has_class = |class: &str| neighbours.iter().any(|e| e.class == class);
-    // Split clocks require a separate bell on primary taskbars. Secondary taskbars
-    // omit both anchors in the field: no Show Desktop, and the split clock has no
-    // bell beside it (traced on a three-monitor laptop, build 26200). Which bar
-    // is secondary comes from the caller's monitor identity, not from a class
-    // sniff: the secondary tray window's class is not stable across builds.
+    // Show Desktop anchors primary taskbars only: secondary taskbars omit it in
+    // both recorded layouts. Which bar is secondary comes from the caller's
+    // monitor identity, not from a class sniff: the secondary tray window's
+    // class is not stable across builds. A split clock's bell is NOT required:
+    // the work dock's primary tray exposes OmniButtonLeft with no UIA-visible
+    // bell (traced 2026-12-10), and the clock's identity is already carried by
+    // its class, control type, owning process, time/date children and glyph
+    // purity; the bell only ever described the adjacency list.
     let needs_show_desktop = !secondary;
-    if (layout == Layout::SplitClock && !secondary && !has_class("SystemTray.OmniButtonRight"))
-        || (needs_show_desktop && !has_class("SystemTray.ShowDesktopButton"))
-    {
+    if needs_show_desktop && !has_class("SystemTray.ShowDesktopButton") {
         return None;
     }
     let measurable = neighbours.iter().all(|e| e.rect.is_some());
@@ -228,9 +229,11 @@ mod tests {
         twin.push(element(Some(len), "DateInnerTextBlock", "TextBlock", None));
         assert_eq!(select(&twin, 1234, true, false), None);
         // Bell or Show Desktop missing: adjacency cannot be trusted.
+        // A split clock whose bell is not UIA-visible is accepted: the work
+        // dock's primary tray looks exactly like this (traced 2026-12-10).
         let mut no_bell = tray();
         no_bell.remove(5);
-        assert_eq!(select(&no_bell, 1234, true, false), None);
+        assert!(select(&no_bell, 1234, true, false).is_some());
         let mut no_desktop = tray();
         no_desktop.remove(6);
         assert_eq!(select(&no_desktop, 1234, true, false), None);
@@ -405,7 +408,8 @@ mod tests {
             ),
         ];
         assert!(select(&elements, 1234, true, true).is_some());
-        // The same inventory as a primary bar still requires the bell.
+        // The same inventory as a primary bar is still refused, but by the Show
+        // Desktop anchor rather than by the bell.
         elements[0].class = "Shell_TrayWnd".into();
         assert!(select(&elements, 1234, true, false).is_none());
     }
