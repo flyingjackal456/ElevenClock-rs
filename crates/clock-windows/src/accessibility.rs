@@ -30,7 +30,7 @@ use std::sync::{
 use windows_core::{BSTR, Error, HRESULT, IUnknown, IUnknownImpl, Result, implement};
 
 const AUTOMATION_ID: &str = "ElevenClock-rs.Clock";
-const HELP_TEXT: &str = "Opens the calendar and notifications";
+const HELP_TEXT: &str = "Opens the calendar and notifications, or the program chosen in Settings";
 
 /// State shared with whatever thread UIA calls on.
 struct Shared {

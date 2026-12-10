@@ -1,4 +1,4 @@
-use clock_core::{ClockText, PhysicalRect, Theme};
+use clock_core::{ClockText, PhysicalRect, TextStyle, Theme};
 use clock_windows::bindings::*;
 use clock_windows::overlay::{BandAction, band_action, may_show};
 use clock_windows::{
@@ -419,7 +419,12 @@ pub fn run(
                     worst_case: &harness_worst_case,
                     dpi: window.slot.dpi,
                     font_pt: HARNESS_FONT_PT,
+                    style: TextStyle::default(),
+                    font_color: None,
                     palette,
+                    edge: None,
+                    divider_x: None,
+                    text_area: None,
                 };
                 match window.surface.paint(&renderer, &request) {
                     Ok(PaintOutcome::Painted | PaintOutcome::Unchanged) => {}

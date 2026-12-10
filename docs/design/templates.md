@@ -1,7 +1,7 @@
 # Clock templates and sharing
 
 Templates carry the clock format, maximum font size (6–24 pt), and clock theme
-(system, light or dark). Display selection, login startup, update-check consent,
+(system, light, dark or *Match taskbar*, written `taskbar`). Display selection, login startup, update-check consent,
 onboarding, update history and organization configuration stay local. Templates do
 not contain account identifiers or machine information, but format literals can
 contain personal text; both the website and Settings explain this before sharing.
@@ -15,7 +15,8 @@ pieces into order. Selecting a piece exposes **Move earlier**, **Move later** an
 keyboard or on a touch device. Literal percent signs are escaped automatically.
 The plain format editor remains available and synchronizes the pieces.
 
-The live browser preview shows the chosen size and theme. Invalid inputs explain
+The live browser preview shows the chosen size and theme; a browser cannot sample the
+taskbar, so *Match taskbar* previews like system. Invalid inputs explain
 the problem and disable copy/open actions. **Copy format** copies only the format;
 **Copy share link** includes appearance too. **Open in ElevenClock-rs** opens the
 app for review when a compatible handler is registered. The app still measures fit

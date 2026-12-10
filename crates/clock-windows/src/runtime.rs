@@ -33,9 +33,9 @@ use crate::{
     theme::{AppearanceTracker, SystemAppearance},
 };
 use clock_core::{
-    ClockText, CompiledFormat, DiscoveryStrategy, Effect, Event, Monitors, OverlayState,
-    PhysicalRect, ShellGeneration, State, TaskbarKey, TaskbarSnapshot, TaskbarVisibility,
-    ValidatedPreferences, reduce,
+    ClickAction, ClockText, CompiledFormat, DiscoveryStrategy, Effect, Event, Monitors,
+    OverlayState, PhysicalRect, ShellGeneration, State, TaskbarKey, TaskbarSnapshot,
+    TaskbarVisibility, TextStyle, ValidatedPreferences, reduce,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -43,6 +43,80 @@ use std::{
     time::Duration,
 };
 use time::OffsetDateTime;
+
+/// Phase 5c: physical-px sliver covering the native clock's drawn edge that the
+/// shell's UIA clock rect leaves out. Measured at 3 px on the field VM; tune
+/// against the VM before freezing.
+pub const EDGE_SLIVER: i32 = 3;
+
+/// Placement bounds, and the screen x-range of the covered notification area.
+pub type Placed = (PhysicalRect, Option<(i32, i32)>);
+
+/// Phase 5b/5c placement: the validated clock rect grown by `EDGE_SLIVER` on
+/// each side (5c), and — when the user opts in — right across the notification
+/// area up to (never including) Show Desktop (5b). Clamped to the taskbar rect.
+/// Returns the placement bounds and, when covering, the covered strip's screen
+/// x-range.
+pub fn grow_placement(
+    clock: PhysicalRect,
+    cover: bool,
+    show_desktop: Option<PhysicalRect>,
+    taskbar: PhysicalRect,
+) -> Placed {
+    let after = show_desktop
+        .map(PhysicalRect::left)
+        .filter(|left| *left >= clock.right());
+    let before = show_desktop
+        .map(PhysicalRect::right)
+        .filter(|right| *right <= clock.left());
+    // A mirrored (right-to-left) taskbar has Show Desktop before the clock, and
+    // then there is no notification area to the right to cover.
+    let cover = cover && before.is_none();
+    let left = clock
+        .left()
+        .saturating_sub(EDGE_SLIVER)
+        .max(before.unwrap_or(taskbar.left()));
+    let limit = after.unwrap_or(taskbar.right());
+    let right = if cover {
+        limit
+    } else {
+        clock.right().saturating_add(EDGE_SLIVER).min(limit)
+    };
+    let right = right.clamp(left + 1, taskbar.right());
+    let strip = if cover && right > clock.right() {
+        Some((clock.right(), right))
+    } else {
+        None
+    };
+    let bounds = PhysicalRect::new(
+        left,
+        clock.top(),
+        right - left,
+        clock.bottom() - clock.top(),
+    )
+    .expect("grow keeps a positive rect");
+    (bounds, strip)
+}
+
+/// Where an overlay's content goes, in client pixels.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OverlayLayout {
+    /// `(left, width)` of the native clock inside the overlay. Text is fitted and
+    /// centred here, so it does not move when the overlay grows around it.
+    pub text_area: Option<(i32, i32)>,
+    /// Where a covered notification area begins.
+    pub divider_x: Option<i32>,
+}
+
+pub fn overlay_layout(clock: PhysicalRect, placed: Placed) -> OverlayLayout {
+    let (bounds, strip) = placed;
+    let left = clock.left().max(bounds.left());
+    let width = clock.right().min(bounds.right()).saturating_sub(left);
+    OverlayLayout {
+        text_area: (width > 0).then(|| (left - bounds.left(), width)),
+        divider_x: strip.map(|(start, _)| start - bounds.left()),
+    }
+}
 
 pub mod shell;
 pub use shell::{Observation, Placement};
@@ -133,6 +207,14 @@ pub trait Platform {
     fn system_appearance(&mut self) -> SystemAppearance;
     /// Re-read the system UI font; true if it changed.
     fn refresh_fonts(&mut self) -> bool;
+    /// Apply the user's font family override (`None` = system font).
+    fn set_font_family(&mut self, _family: Option<&str>) -> bool {
+        false
+    }
+    /// Is `family` installed on this machine?
+    fn font_family_exists(&mut self, _family: &str) -> bool {
+        true
+    }
     fn shell_identity(&mut self) -> Option<ShellIdentity>;
     /// The shell changed (or vanished): retarget event hooks.
     fn shell_changed(&mut self, shell: Option<ShellIdentity>);
@@ -147,13 +229,24 @@ pub trait Platform {
         false
     }
     fn observe(&mut self, taskbar: &TaskbarSnapshot) -> Observation;
-    fn create_overlay(&mut self, key: TaskbarKey, bounds: PhysicalRect) -> Result<(), String>;
-    fn set_bounds(&mut self, key: TaskbarKey, bounds: PhysicalRect) -> Result<(), String>;
+    fn create_overlay(
+        &mut self,
+        key: TaskbarKey,
+        bounds: PhysicalRect,
+        strip: Option<(i32, i32)>,
+    ) -> Result<(), String>;
+    fn set_bounds(
+        &mut self,
+        key: TaskbarKey,
+        bounds: PhysicalRect,
+        strip: Option<(i32, i32)>,
+    ) -> Result<(), String>;
     fn destroy_overlay(&mut self, key: TaskbarKey);
     fn paint(&mut self, key: TaskbarKey, context: &PaintContext<'_>) -> PaintResult;
     fn hide(&mut self, key: TaskbarKey);
     /// Would `current` and every worst-case line fit a clock slot of `region` at
     /// `dpi`? Used by Settings before Apply. `None` when this platform cannot measure.
+    #[allow(clippy::too_many_arguments)]
     fn plan_fit(
         &mut self,
         _current: &ClockText,
@@ -161,12 +254,20 @@ pub trait Platform {
         _region: PixelSize,
         _dpi: u32,
         _font_pt: u8,
+        _style: TextStyle,
+        _family: Option<&str>,
     ) -> Option<Result<Fit, RenderError>> {
         None
     }
     /// Send the single deliberate calendar action for the clicked overlay. Must
     /// not block and must never be retried by the caller.
     fn open_calendar(&mut self, key: TaskbarKey) -> CalendarOutcome;
+    /// Launch the user's left-click program or document via the shell. True
+    /// when the shell accepted it. Default: unavailable (test platforms and
+    /// hosts without a shell).
+    fn launch_program(&mut self, _path: &str) -> bool {
+        false
+    }
     /// Show the fixed menu (modal) and return the chosen command. `paused` selects
     /// the Pause/Resume label.
     fn show_menu(&mut self, anchor: Option<ScreenPoint>, paused: bool) -> Option<MenuCommand>;
@@ -221,6 +322,9 @@ pub enum Input {
 pub enum UserAction {
     /// A left click, or a screen-reader Invoke, on this taskbar's overlay.
     Activate(TaskbarKey),
+    /// A click inside the covered notification-area strip: open the
+    /// notification center regardless of the configured click action.
+    Notifications(TaskbarKey),
     /// Show the fixed menu; `None` anchors at the cursor.
     ShowMenu(Option<ScreenPoint>),
 }
@@ -307,12 +411,18 @@ struct FitVerdict {
     current: ClockText,
     targets: Vec<(bool, PixelSize, u32)>,
     font_pt: u8,
+    style: TextStyle,
+    family: Option<String>,
     revision: u64,
     problems: Vec<FitProblem>,
 }
 
 pub struct Runtime<P: Platform> {
     platform: P,
+    /// Created overlays, mirrored from the effects so a preference change that
+    /// alters placement (the cover opt-in) can re-place them without discovery.
+    /// Created overlays and where each one was last put.
+    placed: BTreeMap<u64, (TaskbarKey, Placed)>,
     state: Option<State>,
     tracker: AppearanceTracker,
     theme_revision: u64,
@@ -348,11 +458,71 @@ pub struct Runtime<P: Platform> {
 }
 
 impl<P: Platform> Runtime<P> {
+    /// Placement depends on more than the clock rect the reducer compares: the
+    /// cover opt-in, the Show Desktop button and the taskbar's edges. Move any
+    /// overlay whose placement changed while its clock stayed put.
+    fn reconcile_placement(&mut self) {
+        let placed: Vec<_> = self.placed.values().copied().collect();
+        for (key, current) in placed {
+            let Some(clock) = self
+                .snapshots
+                .get(&key.id.0)
+                .filter(|snapshot| snapshot.key == key)
+                .and_then(|snapshot| snapshot.clock_rect)
+            else {
+                continue;
+            };
+            let wanted = self.placement(key, clock);
+            if wanted == current || !self.move_overlay(key, wanted) {
+                continue;
+            }
+            // The geometry changed behind the reducer, so no Paint effect will
+            // follow it. A hidden overlay is painted when it is shown again.
+            if self.state().overlay_state(key) == OverlayState::Visible
+                && let Some(text) = self.state().painted_text(key).cloned()
+            {
+                self.paint(key, &text);
+            }
+        }
+    }
+
+    fn move_overlay(&mut self, key: TaskbarKey, placed: Placed) -> bool {
+        match self.platform.set_bounds(key, placed.0, placed.1) {
+            Ok(()) => {
+                self.placed.insert(key.id.0, (key, placed));
+                true
+            }
+            Err(reason) => {
+                self.platform.hide(key);
+                self.faults.insert(key, Reason::PlacementFailed(reason));
+                false
+            }
+        }
+    }
+
+    /// Phase 5b/5c: placement bounds for an overlay of this taskbar, grown from
+    /// the validated clock rect. Without snapshot metadata the rect passes
+    /// through ungrown (discovery has not reported yet).
+    fn placement(&self, key: TaskbarKey, bounds: PhysicalRect) -> Placed {
+        let Some(snapshot) = self.snapshots.get(&key.id.0) else {
+            return (bounds, None);
+        };
+        grow_placement(
+            bounds,
+            self.state().preferences().cover_notifications(),
+            snapshot.show_desktop,
+            snapshot.taskbar_rect,
+        )
+    }
+
     pub fn new(mut platform: P, preferences: ValidatedPreferences) -> Self {
         let tracker = AppearanceTracker::new(platform.system_appearance());
+        // A saved family override must reach the renderer before the first paint.
+        platform.set_font_family(preferences.font_family());
         Self {
             worst_case: WorstCase::for_format(preferences.format()),
             platform,
+            placed: BTreeMap::new(),
             fit_cache: None,
             state: Some(State::new(preferences)),
             tracker,
@@ -444,7 +614,11 @@ impl<P: Platform> Runtime<P> {
                 if self.state().preferences().format_source() != preferences.format_source() {
                     self.worst_case = WorstCase::for_format(preferences.format());
                 }
+                if self.state().preferences().font_family() != preferences.font_family() {
+                    self.platform.set_font_family(preferences.font_family());
+                }
                 self.dispatch(Event::PreferencesApplied(preferences));
+                self.reconcile_placement();
             }
             Input::Quit => self.quit(),
         }
@@ -810,7 +984,8 @@ impl<P: Platform> Runtime<P> {
                     // Recreate hidden at the current authoritative bounds. This
                     // handles both missing windows and failed moves identically.
                     self.platform.destroy_overlay(key);
-                    if let Err(reason) = self.platform.create_overlay(key, bounds) {
+                    let (bounds, strip) = self.placement(key, bounds);
+                    if let Err(reason) = self.platform.create_overlay(key, bounds, strip) {
                         self.faults.insert(key, Reason::PlacementFailed(reason));
                         continue;
                     }
@@ -1038,6 +1213,7 @@ impl<P: Platform> Runtime<P> {
             generation,
             snapshots,
         });
+        self.reconcile_placement();
         // New taskbars start with fullscreen=false in the reducer; read the truth.
         self.observe_all();
     }
@@ -1077,17 +1253,18 @@ impl<P: Platform> Runtime<P> {
                     }
                 }
                 Effect::CreateOverlay { key, bounds } => {
-                    if let Err(reason) = self.platform.create_overlay(key, bounds) {
+                    let (bounds, strip) = self.placement(key, bounds);
+                    self.placed.insert(key.id.0, (key, (bounds, strip)));
+                    if let Err(reason) = self.platform.create_overlay(key, bounds, strip) {
                         self.faults.insert(key, Reason::PlacementFailed(reason));
                     }
                 }
                 Effect::SetBounds { key, bounds } => {
-                    if let Err(reason) = self.platform.set_bounds(key, bounds) {
-                        self.platform.hide(key);
-                        self.faults.insert(key, Reason::PlacementFailed(reason));
-                    }
+                    let placed = self.placement(key, bounds);
+                    self.move_overlay(key, placed);
                 }
                 Effect::DestroyOverlay(key) => {
+                    self.placed.remove(&key.id.0);
                     self.platform.destroy_overlay(key);
                     self.faults.remove(&key);
                 }
@@ -1139,12 +1316,13 @@ impl<P: Platform> Runtime<P> {
 
     fn action(&mut self, action: UserAction) {
         match action {
-            UserAction::Activate(key) => self.activate(key),
+            UserAction::Activate(key) => self.activate(key, false),
+            UserAction::Notifications(key) => self.activate(key, true),
             UserAction::ShowMenu(anchor) => self.show_menu(anchor),
         }
     }
 
-    fn activate(&mut self, key: TaskbarKey) {
+    fn activate(&mut self, key: TaskbarKey, notifications: bool) {
         // Only an overlay that is actually in front of the native clock may act. A
         // click queued before a pause, fullscreen change, fault or Explorer restart
         // is stale; the reducer already forgets keys of older generations.
@@ -1156,6 +1334,22 @@ impl<P: Platform> Runtime<P> {
         let now = self.platform.monotonic();
         if !self.activation.ready(now) {
             return;
+        }
+        // The click action is the user's choice: the calendar, or launching a
+        // program or document. A failed launch never removes overlays — the
+        // native clock was never involved — it is logged generically (no path)
+        // and surfaced by the platform (a tray balloon on Windows).
+        match self.state().preferences().click_action() {
+            ClickAction::Launch(path) if !notifications => {
+                let path = path.clone();
+                if self.platform.launch_program(&path) {
+                    self.activation.record(now);
+                } else {
+                    logging::log("click action launch failed");
+                }
+                return;
+            }
+            _ => {}
         }
         match self.platform.open_calendar(key) {
             CalendarOutcome::Sent => self.activation.record(now),
@@ -1240,10 +1434,15 @@ impl<P: Platform> Runtime<P> {
 /// Settings asks the runtime, which owns the measured clock slots and the renderer,
 /// whether a draft would fit before it is applied.
 impl<P: Platform> LayoutCheck for Runtime<P> {
+    fn has_font(&mut self, family: &str) -> bool {
+        self.platform.font_family_exists(family)
+    }
     fn check(
         &mut self,
         format: &CompiledFormat,
         font_pt: u8,
+        style: TextStyle,
+        family: Option<&str>,
         monitors: Monitors,
         now: OffsetDateTime,
     ) -> Vec<FitProblem> {
@@ -1270,6 +1469,8 @@ impl<P: Platform> LayoutCheck for Runtime<P> {
             && verdict.current == current
             && verdict.targets == targets
             && verdict.font_pt == font_pt
+            && verdict.style == style
+            && verdict.family.as_deref() == family
             && verdict.revision == self.theme_revision
         {
             return verdict.problems.clone();
@@ -1277,10 +1478,15 @@ impl<P: Platform> LayoutCheck for Runtime<P> {
         let mut problems = Vec::new();
         let mut cacheable = true;
         for &(primary, region, dpi) in &targets {
-            match self
-                .platform
-                .plan_fit(&current, &cache.worst_case, region, dpi, font_pt)
-            {
+            match self.platform.plan_fit(
+                &current,
+                &cache.worst_case,
+                region,
+                dpi,
+                font_pt,
+                style,
+                family,
+            ) {
                 Some(Ok(Fit::Overflow(overflow))) => {
                     problems.push(FitProblem { primary, overflow })
                 }
@@ -1293,6 +1499,8 @@ impl<P: Platform> LayoutCheck for Runtime<P> {
             current,
             targets,
             font_pt,
+            style,
+            family: family.map(str::to_owned),
             revision: self.theme_revision,
             problems: problems.clone(),
         });

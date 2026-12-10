@@ -157,6 +157,10 @@ impl ActivationGate {
 pub enum Interaction {
     /// Open the native calendar for the overlay window with this id.
     Activate { window: u64 },
+    /// Open the notification center (Win+N) for the overlay window with this id:
+    /// the covered notification area's strip clicks, where fallthrough proved
+    /// unreliable on the field shell.
+    Notifications { window: u64 },
     /// Show the fixed menu; `None` anchors to the cursor.
     Menu { anchor: Option<ScreenPoint> },
 }
@@ -177,6 +181,10 @@ impl InteractionQueue {
                 (Interaction::Activate { window: a }, Interaction::Activate { window: b }) => {
                     a == b
                 }
+                (
+                    Interaction::Notifications { window: a },
+                    Interaction::Notifications { window: b },
+                ) => a == b,
                 (Interaction::Menu { .. }, Interaction::Menu { .. }) => true,
                 _ => false,
             });

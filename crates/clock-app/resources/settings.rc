@@ -97,6 +97,31 @@ BEGIN
     LTEXT "Clock &theme:", -1, 4, 102, 62, 10
     COMBOBOX 1306, 68, 100, 120, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT "The theme applies to the clock on the taskbar. This window follows your Windows colors and contrast settings.", -1, 4, 118, 316, 20
+    LTEXT "Text style:", -1, 4, 142, 62, 10
+    AUTOCHECKBOX "&Bold", 1307, 68, 141, 60, 12, WS_TABSTOP
+    AUTOCHECKBOX "&Italic", 1308, 132, 141, 60, 12
+    LTEXT "Text color:", -1, 4, 158, 62, 10
+    AUTOCHECKBOX "C&ustom color…", 1309, 68, 157, 96, 12, WS_TABSTOP
+    PUSHBUTTON "Ch&oose color…", 1310, 168, 156, 76, 14, WS_TABSTOP
+    LTEXT "Font famil&y (blank uses the system font):", -1, 4, 174, 316, 10
+    COMBOBOX 1311, 4, 186, 316, 300, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+END
+
+// Page 6: the left-click action. Kept on its own tab so the window never grows.
+116 DIALOGEX 0, 0, 324, 208
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI Variable Text"
+BEGIN
+    GROUPBOX "When the clock is clicked", -1, 4, 4, 316, 56
+    AUTORADIOBUTTON "Open Windows ca&lendar (default)", 1312, 12, 18, 300, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "&Open a program or document", 1313, 12, 32, 300, 12
+    LTEXT "Program or document pat&h:", -1, 4, 68, 150, 10
+    EDITTEXT 1314, 4, 80, 268, 14, ES_AUTOHSCROLL | WS_TABSTOP
+    PUSHBUTTON "&Browse…", 1315, 276, 79, 44, 16, WS_TABSTOP
+    LTEXT "", 1316, 4, 98, 316, 10
+    LTEXT "The action applies to every overlay; the tray menu and screen-reader Invoke do the same thing. A launch that fails keeps the overlay and says so in the tray.", -1, 4, 116, 316, 30
+    AUTOCHECKBOX "Co&ver the notification area (a click in the covered strip opens the notification center)", 1317, 4, 152, 316, 12, WS_TABSTOP
 END
 
 // Page 5: presentation templates. Import stages a draft; Apply remains explicit.

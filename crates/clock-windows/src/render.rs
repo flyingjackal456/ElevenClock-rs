@@ -294,7 +294,9 @@ pub fn plan_fit<M: TextMeasurer>(
 #[cfg(windows)]
 mod native;
 #[cfg(windows)]
-pub use native::{ClockSurface, PaintOutcome, PaintRequest, Renderer};
+pub use native::{
+    ClockSurface, PaintOutcome, PaintRequest, Renderer, font_families, font_family_exists,
+};
 
 #[cfg(test)]
 mod tests {

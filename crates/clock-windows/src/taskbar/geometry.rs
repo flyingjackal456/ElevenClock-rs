@@ -60,6 +60,7 @@ mod tests {
             },
             taskbar_rect: PhysicalRect::new(-1920, -48, 1920, 48).unwrap(),
             clock_rect: None,
+            show_desktop: None,
             monitor: MonitorId(1),
             monitor_rect: PhysicalRect::new(-1920, -1080, 1920, 1080).unwrap(),
             dpi: 144,

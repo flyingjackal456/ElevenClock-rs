@@ -13,6 +13,12 @@ Windows.Win32.CB_ADDSTRING
 Windows.Win32.CB_GETCURSEL
 Windows.Win32.CB_RESETCONTENT
 Windows.Win32.CB_SETCURSEL
+// Bare names below are searched across namespaces (comdlg32 is not
+// exported under a Windows.Win32.* path in the metadata).
+ChooseColorW
+CHOOSECOLORW
+CC_FULLOPEN
+CC_RGBINIT
 Windows.Win32.CF_UNICODETEXT
 Windows.Win32.CLSCTX_INPROC_SERVER
 Windows.Win32.COINIT_MULTITHREADED
@@ -57,6 +63,8 @@ Windows.Win32.DWMWA_SYSTEMBACKDROP_TYPE
 Windows.Win32.DWRITE_FACTORY_TYPE_SHARED
 Windows.Win32.DWRITE_FONT_STRETCH_NORMAL
 Windows.Win32.DWRITE_FONT_STYLE_NORMAL
+Windows.Win32.DWRITE_FONT_STYLE_OBLIQUE
+Windows.Win32.DWRITE_FONT_WEIGHT_BOLD
 Windows.Win32.DWRITE_FONT_WEIGHT_NORMAL
 Windows.Win32.DWRITE_PARAGRAPH_ALIGNMENT_CENTER
 Windows.Win32.DWRITE_TEXT_ALIGNMENT_CENTER
@@ -71,6 +79,16 @@ Windows.Win32.DeviceIoControl
 Windows.Win32.DispatchMessageW
 Windows.Win32.DwmSetWindowAttribute
 Windows.Win32.EM_LIMITTEXT
+// Bare name: comdlg32-style metadata does not export the font enum under a
+// Windows.Win32.* path for the callback proc type either; EnumFontFamiliesExW
+// resolves by bare name.
+EnumFontFamiliesExW
+Windows.Win32.IDWriteFactory::GetSystemFontCollection
+Windows.Win32.IDWriteFontCollection::{FindFamilyName, GetFontFamilyCount, GetFontFamily}
+Windows.Win32.IDWriteFontFamily::GetFamilyNames
+Windows.Win32.IDWriteLocalizedStrings
+Windows.Win32.GetDC
+Windows.Win32.ReleaseDC
 Windows.Win32.EM_SETSEL
 Windows.Win32.ERROR_ALREADY_EXISTS
 Windows.Win32.ERROR_FILE_NOT_FOUND
@@ -487,3 +505,28 @@ Windows.Win32.WinHttpSendRequest
 Windows.Win32.WinHttpSetOption
 Windows.Win32.WinHttpSetStatusCallback
 Windows.Win32.WinHttpSetTimeouts
+Windows.Win32.GetOpenFileNameW
+OPENFILENAMEW
+Windows.Win32.OFN_FILEMUSTEXIST
+Windows.Win32.OFN_PATHMUSTEXIST
+Windows.Win32.OFN_EXPLORER
+Windows.Win32.NIIF_ERROR
+Windows.Win32.BitBlt
+Windows.Win32.CreateCompatibleDC
+Windows.Win32.DeleteDC
+Windows.Win32.SelectObject
+Windows.Win32.CreateDIBSection
+Windows.Win32.DeleteObject
+Windows.Win32.BITMAPINFO
+Windows.Win32.BITMAPINFOHEADER
+Windows.Win32.SRCCOPY
+Windows.Win32.DIB_RGB_COLORS
+Windows.Win32.BI_RGB
+Windows.Win32.ID2D1RenderTarget::FillRectangle
+Windows.Win32.GdiFlush
+Windows.Win32.CBN_EDITCHANGE
+Windows.Win32.CB_GETLBTEXT
+Windows.Win32.CB_GETLBTEXTLEN
+Windows.Win32.COINIT_APARTMENTTHREADED
+Windows.Win32.COINIT_DISABLE_OLE1DDE
+Windows.Win32.OFN_NOCHANGEDIR

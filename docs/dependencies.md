@@ -14,6 +14,10 @@ empty protocol registry keys, preserving unrelated values and subkeys. Summary
 publication uses `ntdll.dll` handle-relative file operations so an output-path
 substitution cannot redirect the write. Neither DLL is bundled with the app.
 
+The clock itself also imports two further in-box DLLs: `gdi32.dll` for the one-shot
+taskbar colour sample of the *Match taskbar* theme, and `comdlg32.dll` for the
+Windows colour and file dialogs in Settings. Neither is bundled with the app.
+
 Commit Cargo.lock and use --locked for all checks/builds. New dependencies must
 explain product need, maintenance, feature selection and license impact.
 Update in a dedicated PR against the default branch. Run the Linux and Windows

@@ -92,6 +92,9 @@ pub struct TaskbarSnapshot {
     pub key: TaskbarKey,
     pub taskbar_rect: PhysicalRect,
     pub clock_rect: Option<PhysicalRect>,
+    /// The Show Desktop button's rect, when discovery found one: the cover
+    /// strip (phase 5b) stops at its left edge and never covers it.
+    pub show_desktop: Option<PhysicalRect>,
     pub monitor: MonitorId,
     pub monitor_rect: PhysicalRect,
     pub dpi: u32,

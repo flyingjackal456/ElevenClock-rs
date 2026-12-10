@@ -104,6 +104,7 @@ pub fn discover(generation: u64, all: bool) -> Result<Vec<ExperimentSlot>> {
             &elements,
             record.shell_pid,
             !record.native_inventory_incomplete,
+            !record.snapshot.primary,
         )
         .ok_or_else(rejected)?;
         if !selected.exclusions_complete {

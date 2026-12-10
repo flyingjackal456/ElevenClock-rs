@@ -9,8 +9,8 @@
 //! (`events::enqueue`); the loop turns them into `Runtime` inputs after the
 //! message returns, so callbacks stay short and cannot re-enter runtime state.
 use super::{
-    Input, Observation, PaintContext, PaintResult, Platform, Reason, Runtime, ShellIdentity,
-    UserAction,
+    Input, Observation, OverlayLayout, PaintContext, PaintResult, Placed, Platform, Reason,
+    Runtime, ShellIdentity, UserAction, overlay_layout,
     overlay_window::{Overlay, OverlayClass, REPAINT_EPOCH},
     shell::{covers_monitor, is_click_through},
 };
@@ -23,6 +23,7 @@ use crate::{
     logging,
     preferences_store::{PreferenceSession, PreferencesStore},
     render::{Fit, PaintOutcome, PaintRequest, PixelSize, RenderError, Renderer, WorstCase},
+    sampler,
     settings::{PlatformError, SettingsWindow},
     taskbar::{
         probe::{current_shell, physical_rect, taskbar_handles},
@@ -33,7 +34,8 @@ use crate::{
     ui_guard,
 };
 use clock_core::{
-    ClockText, PhysicalRect, ShellGeneration, TaskbarKey, TaskbarSnapshot, ValidatedPreferences,
+    ClockText, PhysicalRect, ShellGeneration, TaskbarKey, TaskbarSnapshot, TextStyle,
+    ValidatedPreferences,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -134,6 +136,7 @@ fn foreground() -> (Option<PhysicalRect>, bool) {
 #[derive(Clone, Copy)]
 struct TaskbarInfo {
     dpi: u32,
+    clock_rect: Option<PhysicalRect>,
 }
 struct PaintState {
     preferences: ValidatedPreferences,
@@ -156,6 +159,12 @@ pub struct NativePlatform {
     paint_state: Option<PaintState>,
     repaint_epoch: u64,
     overlay_failures: Vec<(TaskbarKey, Reason)>,
+    /// Phase 5a: `(background, top-edge)` sampled from the composited taskbar,
+    /// and the appearance the sample was taken for.
+    sampled: Option<(theme::Rgb, theme::Rgb)>,
+    sampled_appearance: Option<SystemAppearance>,
+    /// Where each overlay was last put, for its layout and the sample region.
+    placements: HashMap<TaskbarKey, Placed>,
 }
 
 impl NativePlatform {
@@ -220,6 +229,7 @@ impl NativePlatform {
         };
         let keys: Vec<_> = self.overlays.keys().copied().collect();
         for key in keys {
+            let layout = self.layout(key);
             let (Some(overlay), Some(info)) = (self.overlays.get_mut(&key), self.info.get(&key))
             else {
                 continue;
@@ -240,13 +250,15 @@ impl NativePlatform {
                 }
             };
             overlay.surface.mark_dirty();
-            let request = PaintRequest {
-                text: &text,
-                worst_case: &state.worst_case,
-                dpi: info.dpi,
-                font_pt: state.preferences.font_size_pt(),
-                palette: theme::resolve(state.preferences.theme(), state.appearance),
-            };
+            let request = paint_request(
+                &text,
+                &state.worst_case,
+                &state.preferences,
+                state.appearance,
+                info.dpi,
+                layout,
+                self.sampled,
+            );
             let failure = match overlay.paint(&self.renderer, &request) {
                 Ok(PaintOutcome::Painted | PaintOutcome::Unchanged) => {
                     if restored {
@@ -269,6 +281,69 @@ impl NativePlatform {
     }
 }
 
+fn paint_request<'a>(
+    text: &'a ClockText,
+    worst_case: &'a WorstCase,
+    preferences: &ValidatedPreferences,
+    appearance: SystemAppearance,
+    dpi: u32,
+    layout: OverlayLayout,
+    sample: Option<(theme::Rgb, theme::Rgb)>,
+) -> PaintRequest<'a> {
+    let (palette, edge) = theme::overlay_palette(preferences.theme(), appearance, sample);
+    PaintRequest {
+        text,
+        worst_case,
+        dpi,
+        font_pt: preferences.font_size_pt(),
+        style: preferences.text_style(),
+        font_color: preferences.font_color(),
+        palette,
+        edge,
+        text_area: layout.text_area,
+        divider_x: layout.divider_x,
+    }
+}
+
+impl NativePlatform {
+    fn layout(&self, key: TaskbarKey) -> OverlayLayout {
+        let clock = self.info.get(&key).and_then(|info| info.clock_rect);
+        match (clock, self.placements.get(&key)) {
+            (Some(clock), Some(&placed)) => overlay_layout(clock, placed),
+            _ => OverlayLayout::default(),
+        }
+    }
+
+    /// Phase 5a: capture the composited taskbar colour once per resolved
+    /// appearance change, from the region of the overlay about to be painted. If
+    /// that overlay is shown it hides for a frame, so the capture sees the shell
+    /// and not us, and then returns; no other overlay changes visibility. Theme
+    /// changes are rare, so the brief sleep is not on a hot path.
+    fn sample_taskbar(&mut self, key: TaskbarKey, appearance: SystemAppearance) {
+        if self.sampled_appearance == Some(appearance) {
+            return;
+        }
+        let Some(&(region, _)) = self.placements.get(&key) else {
+            return;
+        };
+        let Some(overlay) = self.overlays.get_mut(&key) else {
+            return;
+        };
+        let shown = overlay.is_shown();
+        if shown {
+            overlay.hide();
+            std::thread::sleep(Duration::from_millis(24));
+        }
+        self.sampled = sampler::sample(region);
+        self.sampled_appearance = Some(appearance);
+        if shown && let Err(error) = overlay.show_anchored() {
+            // Let the recovery loop rebuild it at authoritative bounds.
+            self.overlay_failures
+                .push((key, Reason::PlacementFailed(error.to_string())));
+        }
+    }
+}
+
 impl Platform for NativePlatform {
     fn monotonic(&mut self) -> Duration {
         self.started.elapsed()
@@ -281,6 +356,12 @@ impl Platform for NativePlatform {
     }
     fn refresh_fonts(&mut self) -> bool {
         self.renderer.refresh_system_font()
+    }
+    fn set_font_family(&mut self, family: Option<&str>) -> bool {
+        self.renderer.set_font_family(family)
+    }
+    fn font_family_exists(&mut self, family: &str) -> bool {
+        crate::render::font_family_exists(family)
     }
     fn shell_identity(&mut self) -> Option<ShellIdentity> {
         current_shell().map(|(pid, started)| ShellIdentity { pid, started })
@@ -297,7 +378,15 @@ impl Platform for NativePlatform {
     fn note_taskbars(&mut self, snapshots: &[TaskbarSnapshot]) {
         self.info = snapshots
             .iter()
-            .map(|s| (s.key, TaskbarInfo { dpi: s.dpi }))
+            .map(|s| {
+                (
+                    s.key,
+                    TaskbarInfo {
+                        dpi: s.dpi,
+                        clock_rect: s.clock_rect,
+                    },
+                )
+            })
             .collect();
     }
     fn taskbar_inventory_changed(&mut self) -> bool {
@@ -352,26 +441,40 @@ impl Platform for NativePlatform {
             tray: rect.and_then(|taskbar| tray_rect(hwnd, taskbar)),
         }
     }
-    fn create_overlay(&mut self, key: TaskbarKey, bounds: PhysicalRect) -> Result<(), String> {
+    fn create_overlay(
+        &mut self,
+        key: TaskbarKey,
+        bounds: PhysicalRect,
+        strip: Option<(i32, i32)>,
+    ) -> Result<(), String> {
         let taskbar = self
             .taskbar_window(key)
             .ok_or_else(|| "taskbar window is no longer current".to_string())?;
         let overlay =
-            Overlay::create(&self.renderer, taskbar, bounds).map_err(|e| e.to_string())?;
+            Overlay::create(&self.renderer, taskbar, bounds, strip).map_err(|e| e.to_string())?;
+        self.placements.insert(key, (bounds, strip));
         self.overlays.insert(key, overlay);
         Ok(())
     }
-    fn set_bounds(&mut self, key: TaskbarKey, bounds: PhysicalRect) -> Result<(), String> {
+    fn set_bounds(
+        &mut self,
+        key: TaskbarKey,
+        bounds: PhysicalRect,
+        strip: Option<(i32, i32)>,
+    ) -> Result<(), String> {
+        self.placements.insert(key, (bounds, strip));
         self.overlays
             .get_mut(&key)
             .ok_or_else(|| "no overlay window".to_string())?
-            .set_bounds(bounds)
+            .set_bounds(bounds, strip)
             .map_err(|e| e.to_string())
     }
     fn destroy_overlay(&mut self, key: TaskbarKey) {
         self.overlays.remove(&key);
+        self.placements.remove(&key);
     }
     fn paint(&mut self, key: TaskbarKey, context: &PaintContext<'_>) -> PaintResult {
+        let layout = self.layout(key);
         let Some(dpi) = self.info.get(&key).map(|i| i.dpi) else {
             return PaintResult::Failed("taskbar metadata unavailable".into());
         };
@@ -382,13 +485,25 @@ impl Platform for NativePlatform {
             overlay.hide();
             return PaintResult::Failed(format!("restore: {error}"));
         }
-        let request = PaintRequest {
-            text: context.text,
-            worst_case: context.worst_case,
-            dpi,
-            font_pt: context.preferences.font_size_pt(),
-            palette: theme::resolve(context.preferences.theme(), context.appearance),
+        // A restored overlay is still hidden, so a sample taken now sees the shell.
+        if context.preferences.theme() != clock_core::Theme::TaskbarMatch {
+            // Choosing it again takes a fresh sample.
+            self.sampled_appearance = None;
+        } else if !matches!(context.appearance, SystemAppearance::HighContrast { .. }) {
+            self.sample_taskbar(key, context.appearance);
+        }
+        let Some(overlay) = self.overlays.get_mut(&key) else {
+            return PaintResult::Failed("no overlay window".into());
         };
+        let request = paint_request(
+            context.text,
+            context.worst_case,
+            context.preferences,
+            context.appearance,
+            dpi,
+            layout,
+            self.sampled,
+        );
         let result = match overlay.paint(&self.renderer, &request) {
             Ok(PaintOutcome::Painted | PaintOutcome::Unchanged) => {
                 overlay.remember_text(context.text);
@@ -426,15 +541,38 @@ impl Platform for NativePlatform {
         region: PixelSize,
         dpi: u32,
         font_pt: u8,
+        style: TextStyle,
+        family: Option<&str>,
     ) -> Option<Result<Fit, RenderError>> {
         Some(
             self.renderer
-                .plan_fit(current, worst_case, region, dpi, font_pt),
+                .plan_fit_for(family, current, worst_case, region, dpi, font_pt, style),
         )
     }
     fn open_calendar(&mut self, _key: TaskbarKey) -> CalendarOutcome {
         // One keystroke batch on the UI thread, no COM, no retry (hosted-desktop evidence).
         interaction::send_win_n()
+    }
+    fn launch_program(&mut self, path: &str) -> bool {
+        let wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
+        let _com = crate::apartment::Apartment::enter();
+        // SAFETY: the owned NUL-terminated buffer lives through the synchronous
+        // shell call; `"open"` is a static literal.
+        let result = unsafe {
+            crate::bindings::ShellExecuteW(
+                None,
+                windows_core::w!("open"),
+                windows_core::PCWSTR(wide.as_ptr()),
+                None,
+                None,
+                crate::bindings::SW_SHOWNORMAL,
+            )
+        };
+        let ok = result as isize > 32;
+        if !ok && let Some(tray) = &mut self.tray {
+            tray.notify_launch_failed();
+        }
+        ok
     }
     fn show_menu(&mut self, anchor: Option<ScreenPoint>, paused: bool) -> Option<MenuCommand> {
         interaction::show_menu(self.host, anchor, paused)
@@ -780,6 +918,9 @@ pub fn run<S: PreferencesStore>(
         shell: None,
         paint_state: None,
         overlay_failures: Vec::new(),
+        sampled: None,
+        sampled_appearance: None,
+        placements: HashMap::new(),
         repaint_epoch: REPAINT_EPOCH.load(Ordering::Relaxed),
     };
     let mut runtime = Runtime::new(platform, initial);
@@ -876,6 +1017,11 @@ fn pump<S: PreferencesStore>(
             Interaction::Activate { window } => {
                 if let Some(key) = runtime.platform().key_for_window(window) {
                     runtime.handle(Input::Action(UserAction::Activate(key)));
+                }
+            }
+            Interaction::Notifications { window } => {
+                if let Some(key) = runtime.platform().key_for_window(window) {
+                    runtime.handle(Input::Action(UserAction::Notifications(key)));
                 }
             }
             Interaction::Menu { anchor } => {

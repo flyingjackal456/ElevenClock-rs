@@ -108,7 +108,7 @@ pub fn resolve(preference: Theme, system: SystemAppearance) -> Palette {
             background,
             foreground,
         },
-        (SystemAppearance::Accent { background }, Theme::System) => {
+        (SystemAppearance::Accent { background }, Theme::System | Theme::TaskbarMatch) => {
             let black = Rgb::new(0, 0, 0);
             let white = Rgb::new(255, 255, 255);
             Palette {
@@ -122,8 +122,35 @@ pub fn resolve(preference: Theme, system: SystemAppearance) -> Palette {
                 },
             }
         }
-        (_, Theme::Light) | (SystemAppearance::Light, Theme::System) => Palette::LIGHT,
-        (_, Theme::Dark) | (SystemAppearance::Dark, Theme::System) => Palette::DARK,
+        (_, Theme::Light) | (SystemAppearance::Light, Theme::System | Theme::TaskbarMatch) => {
+            Palette::LIGHT
+        }
+        (_, Theme::Dark) | (SystemAppearance::Dark, Theme::System | Theme::TaskbarMatch) => {
+            Palette::DARK
+        }
+    }
+}
+
+/// The palette for a sampled taskbar background: the sample is the background,
+/// the text colour is whichever of black/white contrasts with it more.
+/// High contrast is never sampled into: the system palette still wins there.
+pub fn sampled_palette(background: Rgb) -> Palette {
+    let black = Rgb::new(0, 0, 0);
+    let white = Rgb::new(255, 255, 255);
+    let foreground = if contrast_ratio(background, black) > contrast_ratio(background, white) {
+        black
+    } else {
+        white
+    };
+    let kind = if foreground == black {
+        PaletteKind::Light
+    } else {
+        PaletteKind::Dark
+    };
+    Palette {
+        kind,
+        background,
+        foreground,
     }
 }
 
@@ -262,9 +289,66 @@ mod native {
 #[cfg(windows)]
 pub use native::{is_appearance_message, system_appearance};
 
+/// What an overlay paints: its palette and, for `Match taskbar`, the sampled
+/// 1px top edge. High contrast never takes a sample.
+pub fn overlay_palette(
+    preference: Theme,
+    system: SystemAppearance,
+    sample: Option<(Rgb, Rgb)>,
+) -> (Palette, Option<Rgb>) {
+    match sample {
+        Some((background, edge))
+            if preference == Theme::TaskbarMatch
+                && !matches!(system, SystemAppearance::HighContrast { .. }) =>
+        {
+            (sampled_palette(background), Some(edge))
+        }
+        _ => (resolve(preference, system), None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn taskbar_match_follows_system_until_a_sample_exists_and_samples_pick_contrasting_text() {
+        // No sample yet: the sampled preference behaves exactly like System.
+        assert_eq!(
+            resolve(Theme::TaskbarMatch, SystemAppearance::Dark),
+            resolve(Theme::System, SystemAppearance::Dark)
+        );
+        // A sampled light background gets black text; a dark one, white.
+        assert_eq!(
+            sampled_palette(Rgb::new(255, 255, 255)).foreground,
+            Rgb::new(0, 0, 0)
+        );
+        assert_eq!(
+            sampled_palette(Rgb::new(0, 0, 0)).foreground,
+            Rgb::new(255, 255, 255)
+        );
+    }
+
+    #[test]
+    fn a_sample_applies_only_to_taskbar_match_outside_high_contrast() {
+        let sample = Some((Rgb::new(10, 20, 30), Rgb::new(40, 50, 60)));
+        assert_eq!(
+            overlay_palette(Theme::TaskbarMatch, SystemAppearance::Dark, sample),
+            (
+                sampled_palette(Rgb::new(10, 20, 30)),
+                Some(Rgb::new(40, 50, 60))
+            )
+        );
+        for (preference, system) in [
+            (Theme::TaskbarMatch, HC_BLACK),
+            (Theme::System, SystemAppearance::Dark),
+        ] {
+            assert_eq!(
+                overlay_palette(preference, system, sample),
+                (resolve(preference, system), None)
+            );
+        }
+    }
 
     const HC_BLACK: SystemAppearance = SystemAppearance::HighContrast {
         background: Rgb::new(0, 0, 0),

@@ -17,6 +17,8 @@ pub struct Tray {
     paused: bool,
     registered: bool,
     release_url: Option<String>,
+    /// A launch failed while there was no icon to say so.
+    launch_failure_pending: bool,
 }
 
 impl Tray {
@@ -28,6 +30,7 @@ impl Tray {
             paused: false,
             registered: false,
             release_url: None,
+            launch_failure_pending: false,
         }
     }
 
@@ -75,6 +78,9 @@ impl Tray {
                 let _ = Shell_NotifyIconW(NIM_SETVERSION as u32, &mut data);
             }
             self.registered = added;
+        }
+        if self.registered && std::mem::take(&mut self.launch_failure_pending) {
+            self.notify_launch_failed();
         }
         self.registered
     }
@@ -134,6 +140,37 @@ impl Tray {
             let mut data = self.data();
             // SAFETY: as above.
             self.registered = unsafe { Shell_NotifyIconW(NIM_MODIFY as u32, &mut data) }.as_bool();
+        }
+    }
+
+    /// The left-click launch path did not work. The path itself never appears
+    /// in the balloon (redaction); the user is pointed at Settings.
+    pub fn notify_launch_failed(&mut self) {
+        if !self.registered {
+            self.launch_failure_pending = true;
+            return;
+        }
+        // A click on this balloon must not open an earlier update's release page.
+        self.release_url = None;
+        let mut data = self.data();
+        data.uFlags = crate::bindings::NIF_INFO as u32;
+        let message =
+            "ElevenClock-rs could not open the program or document. Check its path in Settings.";
+        for (slot, unit) in data.szInfo.iter_mut().take(255).zip(message.encode_utf16()) {
+            *slot = unit;
+        }
+        for (slot, unit) in data
+            .szInfoTitle
+            .iter_mut()
+            .zip("ElevenClock-rs".encode_utf16())
+        {
+            *slot = unit;
+        }
+        data.dwInfoFlags = crate::bindings::NIIF_ERROR as u32;
+        // SAFETY: initialized structure and bounded NUL-terminated inline buffers;
+        // this call runs on the tray's owning UI thread.
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_MODIFY as u32, &mut data);
         }
     }
 }

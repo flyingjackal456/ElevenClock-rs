@@ -36,10 +36,25 @@ thread_local! {
     /// on the UI thread that created every overlay, so no lock is needed.
     static PROVIDERS: RefCell<HashMap<u64, IRawElementProviderSimple>> =
         RefCell::new(HashMap::new());
+    /// Phase 5b: the covered notification area's screen x-range per window id.
+    /// A click there opens the notification center, not the click action.
+    static COVER: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
 }
 
 pub fn window_id(hwnd: HWND) -> u64 {
     hwnd as usize as u64
+}
+
+/// Phase 5b: registers (or clears) a window's covered strip.
+fn set_cover_strip(hwnd: HWND, strip: Option<(i32, i32)>) {
+    COVER.with(|cover| match strip {
+        Some(range) => {
+            cover.borrow_mut().insert(window_id(hwnd), range);
+        }
+        None => {
+            cover.borrow_mut().remove(&window_id(hwnd));
+        }
+    });
 }
 
 /// Registers the window class for the life of the runtime.
@@ -86,6 +101,7 @@ impl Drop for Overlay {
     fn drop(&mut self) {
         let id = window_id(self.hwnd);
         PROVIDERS.with(|providers| providers.borrow_mut().remove(&id));
+        COVER.with(|cover| cover.borrow_mut().remove(&id));
         PRESS.with(|press| {
             let mut tracker = press.get();
             tracker.cancel();
@@ -174,7 +190,12 @@ fn relative_predecessor(root: HWND, root_topmost: bool) -> Result<Option<HWND>> 
 }
 
 impl Overlay {
-    pub fn create(renderer: &Renderer, taskbar: HWND, bounds: PhysicalRect) -> Result<Self> {
+    pub fn create(
+        renderer: &Renderer,
+        taskbar: HWND,
+        bounds: PhysicalRect,
+        strip: Option<(i32, i32)>,
+    ) -> Result<Self> {
         // Born in the taskbar's band: Windows ignores a later HWND_TOPMOST from
         // this background process while the desktop is foreground (#23).
         let band = if topmost(taskbar) { WS_EX_TOPMOST } else { 0 };
@@ -204,6 +225,7 @@ impl Overlay {
                 .borrow_mut()
                 .insert(window_id(hwnd), accessible.provider())
         });
+        set_cover_strip(hwnd, strip);
         Ok(Self {
             surface: renderer.create_surface(hwnd),
             hwnd,
@@ -227,7 +249,7 @@ impl Overlay {
         self.last_text = Some(text.clone());
     }
 
-    pub fn set_bounds(&mut self, bounds: PhysicalRect) -> Result<()> {
+    pub fn set_bounds(&mut self, bounds: PhysicalRect, strip: Option<(i32, i32)>) -> Result<()> {
         // SAFETY: moves our own window without activation or z-order change.
         unsafe {
             SetWindowPos(
@@ -242,6 +264,7 @@ impl Overlay {
             .ok()?;
         }
         self.bounds = bounds;
+        set_cover_strip(self.hwnd, strip);
         Ok(())
     }
 
@@ -432,7 +455,16 @@ unsafe fn window_proc_body(hwnd: HWND, message: u32, wp: WPARAM, lp: LPARAM) -> 
                 0
             }
             WM_LBUTTONUP => {
-                let inside = point_in_client(hwnd, lp);
+                // The cursor position is the authoritative screen point: the
+                // message's packed words proved untrustworthy in the field.
+                let mut cursor = POINT::default();
+                let _ = GetCursorPos(&mut cursor);
+                let mut rect = RECT::default();
+                let _ = GetWindowRect(hwnd, &mut rect);
+                let inside = cursor.x >= rect.left
+                    && cursor.x < rect.right
+                    && cursor.y >= rect.top
+                    && cursor.y < rect.bottom;
                 let clicked = PRESS.with(|press| {
                     let mut tracker = press.get();
                     let clicked = tracker.up(window_id(hwnd), inside);
@@ -440,7 +472,14 @@ unsafe fn window_proc_body(hwnd: HWND, message: u32, wp: WPARAM, lp: LPARAM) -> 
                     clicked
                 });
                 let _ = ReleaseCapture();
-                if clicked {
+                let x = cursor.x;
+                let range = COVER.with(|cover| cover.borrow().get(&window_id(hwnd)).copied());
+                let in_strip = range.is_some_and(|(left, right)| x >= left && x < right);
+                if clicked && in_strip {
+                    post_interaction(Interaction::Notifications {
+                        window: window_id(hwnd),
+                    });
+                } else if clicked {
                     post_interaction(Interaction::Activate {
                         window: window_id(hwnd),
                     });
@@ -485,20 +524,6 @@ unsafe fn window_proc_body(hwnd: HWND, message: u32, wp: WPARAM, lp: LPARAM) -> 
     }
 }
 
-/// Whether a mouse message position (client coordinates, signed words) is inside
-/// the window. Capture delivers releases from outside, with negative values.
-fn point_in_client(hwnd: HWND, lparam: LPARAM) -> bool {
-    let x = i32::from(lparam as u16 as i16);
-    let y = i32::from((lparam >> 16) as u16 as i16);
-    let mut client = RECT::default();
-    // SAFETY: live output buffer; a destroyed window fails and reads as outside.
-    unsafe { GetClientRect(hwnd, &mut client) }.as_bool()
-        && x >= client.left
-        && x < client.right
-        && y >= client.top
-        && y < client.bottom
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -533,7 +558,7 @@ mod tests {
         .unwrap();
         let renderer = Renderer::new().unwrap();
         let bounds = PhysicalRect::new(-10_000, -10_000, 92, 40).unwrap();
-        let mut overlay = Overlay::create(&renderer, taskbar, bounds).unwrap();
+        let mut overlay = Overlay::create(&renderer, taskbar, bounds, None).unwrap();
         let pending = |hwnd| unsafe { GetUpdateRect(hwnd, None, false) }.as_bool();
 
         overlay.show_anchored().unwrap();
@@ -611,7 +636,12 @@ mod tests {
             worst_case: &worst_case,
             dpi: 96,
             font_pt: 9,
+            style: clock_core::TextStyle::default(),
+            font_color: None,
             palette: Palette::DARK,
+            edge: None,
+            divider_x: None,
+            text_area: None,
         };
         assert_eq!(
             surface.paint(&renderer, &request).unwrap(),

@@ -29,14 +29,14 @@ test('editor loads initial template hashes and handles real hashchange events wi
   try {
     const first = { format: '%H:%M', font: 12, theme: 'dark' };
     const second = { format: '%g%V.%u', font: 11, theme: 'light' };
-    const third = { format: '%d', font: 9, theme: 'system' };
+    const third = { format: '%d', font: 9, theme: 'taskbar' };
     const editor = pathToFileURL(resolve('site/src/scripts/editor.js')).href;
     // Actual browser elements/events exercise setupEditor itself. The preview
     // callback is irrelevant to template loading and does not replace DOM APIs.
     const html = `<!doctype html><html><body>
       <section id="try"><textarea id="format">%H</textarea>
       <input id="template-font" type="number" value="9">
-      <select id="template-theme"><option>system</option><option>light</option><option>dark</option></select>
+      <select id="template-theme"><option>system</option><option>light</option><option>dark</option><option>taskbar</option></select>
       <ol id="format-parts"></ol><div id="token-palette"></div>
       <span id="template-error"></span><span id="template-status"></span>
       <input id="template-share"><a id="template-open"></a><input id="literal-text">

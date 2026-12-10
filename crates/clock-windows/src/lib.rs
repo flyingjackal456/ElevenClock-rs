@@ -6,6 +6,10 @@
 pub mod bindings;
 
 #[cfg(windows)]
+mod apartment;
+#[cfg(windows)]
+mod sampler;
+#[cfg(windows)]
 mod settings;
 pub mod taskbar;
 #[cfg(windows)]

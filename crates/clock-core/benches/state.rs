@@ -37,6 +37,7 @@ fn snapshots() -> Vec<TaskbarSnapshot> {
                 monitor_rect: PhysicalRect::new(left, 0, 1920, 1080).unwrap(),
                 taskbar_rect: PhysicalRect::new(left, 1032, 1920, 48).unwrap(),
                 clock_rect: Some(PhysicalRect::new(left + 1800, 1032, 120, 48).unwrap()),
+                show_desktop: None,
                 dpi: 96,
                 primary: id == 1,
                 visibility: TaskbarVisibility::Visible,

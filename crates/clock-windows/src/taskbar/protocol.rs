@@ -33,6 +33,8 @@ pub struct ShellRecord {
 #[serde(deny_unknown_fields)]
 pub struct ClockRecord {
     pub rect: RectWire,
+    /// The Show Desktop button, when present: the cover strip's right bound.
+    pub show_desktop: Option<RectWire>,
     pub adjacent: Vec<RectWire>,
     pub exclusions_complete: bool,
 }
@@ -152,6 +154,7 @@ pub fn parse_report(bytes: &[u8], requested: ShellGeneration) -> Result<Parsed, 
             key,
             taskbar_rect: rect_from_wire(record.taskbar)?,
             clock_rect: None,
+            show_desktop: None,
             monitor: MonitorId(record.monitor_id),
             monitor_rect: rect_from_wire(record.monitor)?,
             dpi: record.dpi,
@@ -164,6 +167,13 @@ pub fn parse_report(bytes: &[u8], requested: ShellGeneration) -> Result<Parsed, 
             strategy: DiscoveryStrategy::UiAutomation,
         };
         snapshot.clock_rect = clock_rect(&snapshot, requested, record.clock.as_ref())?;
+        snapshot.show_desktop = record
+            .clock
+            .as_ref()
+            .and_then(|clock| clock.show_desktop)
+            .map(rect_from_wire)
+            .transpose()
+            .map_err(|_| rejected("malformed Show Desktop rectangle"))?;
         snapshots.push(snapshot);
         handles.push((key, record.hwnd));
     }

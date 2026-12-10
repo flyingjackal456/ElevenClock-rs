@@ -93,6 +93,7 @@ impl ClockTemplate {
             Theme::System => "system",
             Theme::Light => "light",
             Theme::Dark => "dark",
+            Theme::TaskbarMatch => "taskbar",
         };
         format!(
             "{version_key}=1&format={}&font={}&theme={theme}",
@@ -277,6 +278,7 @@ mod shared_vectors {
             let theme = match case["theme"].as_str().unwrap() {
                 "light" => Theme::Light,
                 "dark" => Theme::Dark,
+                "taskbar" => Theme::TaskbarMatch,
                 _ => Theme::System,
             };
             assert_eq!(template.theme(), theme);

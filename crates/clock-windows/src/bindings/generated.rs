@@ -30,6 +30,38 @@ pub unsafe fn AssignProcessToJobObject(hjob: HANDLE, hprocess: HANDLE) -> window
     unsafe { AssignProcessToJobObject(hjob, hprocess) }
 }
 #[inline]
+pub unsafe fn BitBlt(
+    hdc: HDC,
+    x: i32,
+    y: i32,
+    cx: i32,
+    cy: i32,
+    hdcsrc: Option<HDC>,
+    x1: i32,
+    y1: i32,
+    rop: DWORD,
+) -> windows_core::BOOL {
+    windows_core::link!("gdi32.dll" "system" fn BitBlt(hdc : HDC, x : i32, y : i32, cx : i32, cy : i32, hdcsrc : HDC, x1 : i32, y1 : i32, rop : DWORD) -> windows_core::BOOL);
+    unsafe {
+        BitBlt(
+            hdc,
+            x,
+            y,
+            cx,
+            cy,
+            hdcsrc.unwrap_or(core::mem::zeroed()) as _,
+            x1,
+            y1,
+            rop,
+        )
+    }
+}
+#[inline]
+pub unsafe fn ChooseColorW(param0: LPCHOOSECOLORW) -> windows_core::BOOL {
+    windows_core::link!("comdlg32.dll" "system" fn ChooseColorW(param0 : LPCHOOSECOLORW) -> windows_core::BOOL);
+    unsafe { ChooseColorW(param0 as _) }
+}
+#[inline]
 pub unsafe fn CloseClipboard() -> windows_core::BOOL {
     windows_core::link!("user32.dll" "system" fn CloseClipboard() -> windows_core::BOOL);
     unsafe { CloseClipboard() }
@@ -97,6 +129,32 @@ where
 {
     windows_core::link!("advapi32.dll" "system" fn ConvertStringSidToSidW(stringsid : windows_core::PCWSTR, sid : *mut PSID) -> windows_core::BOOL);
     unsafe { ConvertStringSidToSidW(stringsid.param().abi(), sid as _) }
+}
+#[inline]
+pub unsafe fn CreateCompatibleDC(hdc: Option<HDC>) -> HDC {
+    windows_core::link!("gdi32.dll" "system" fn CreateCompatibleDC(hdc : HDC) -> HDC);
+    unsafe { CreateCompatibleDC(hdc.unwrap_or(core::mem::zeroed()) as _) }
+}
+#[inline]
+pub unsafe fn CreateDIBSection(
+    hdc: Option<HDC>,
+    pbmi: *const BITMAPINFO,
+    usage: UINT,
+    ppvbits: *mut *mut core::ffi::c_void,
+    hsection: Option<HANDLE>,
+    offset: DWORD,
+) -> HBITMAP {
+    windows_core::link!("gdi32.dll" "system" fn CreateDIBSection(hdc : HDC, pbmi : *const BITMAPINFO, usage : UINT, ppvbits : *mut *mut core::ffi::c_void, hsection : HANDLE, offset : DWORD) -> HBITMAP);
+    unsafe {
+        CreateDIBSection(
+            hdc.unwrap_or(core::mem::zeroed()) as _,
+            pbmi,
+            usage,
+            ppvbits as _,
+            hsection.unwrap_or(core::mem::zeroed()) as _,
+            offset,
+        )
+    }
 }
 #[inline]
 pub unsafe fn CreateDialogParamW<P1>(
@@ -236,6 +294,16 @@ pub unsafe fn DefWindowProcW(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPAR
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 #[inline]
+pub unsafe fn DeleteDC(hdc: HDC) -> windows_core::BOOL {
+    windows_core::link!("gdi32.dll" "system" fn DeleteDC(hdc : HDC) -> windows_core::BOOL);
+    unsafe { DeleteDC(hdc) }
+}
+#[inline]
+pub unsafe fn DeleteObject(ho: HGDIOBJ) -> windows_core::BOOL {
+    windows_core::link!("gdi32.dll" "system" fn DeleteObject(ho : HGDIOBJ) -> windows_core::BOOL);
+    unsafe { DeleteObject(ho) }
+}
+#[inline]
 pub unsafe fn DestroyMenu(hmenu: HMENU) -> windows_core::BOOL {
     windows_core::link!("user32.dll" "system" fn DestroyMenu(hmenu : HMENU) -> windows_core::BOOL);
     unsafe { DestroyMenu(hmenu) }
@@ -311,6 +379,17 @@ pub unsafe fn EnumChildWindows(
     }
 }
 #[inline]
+pub unsafe fn EnumFontFamiliesExW(
+    hdc: HDC,
+    lplogfont: LPLOGFONTW,
+    lpproc: FONTENUMPROCW,
+    lparam: LPARAM,
+    dwflags: DWORD,
+) -> i32 {
+    windows_core::link!("gdi32.dll" "system" fn EnumFontFamiliesExW(hdc : HDC, lplogfont : LPLOGFONTW, lpproc : FONTENUMPROCW, lparam : LPARAM, dwflags : DWORD) -> i32);
+    unsafe { EnumFontFamiliesExW(hdc, lplogfont, lpproc, lparam, dwflags) }
+}
+#[inline]
 pub unsafe fn EnumWindows(lpenumfunc: WNDENUMPROC, lparam: LPARAM) -> windows_core::BOOL {
     windows_core::link!("user32.dll" "system" fn EnumWindows(lpenumfunc : WNDENUMPROC, lparam : LPARAM) -> windows_core::BOOL);
     unsafe { EnumWindows(lpenumfunc, lparam) }
@@ -352,6 +431,11 @@ where
 {
     windows_core::link!("user32.dll" "system" fn FindWindowW(lpclassname : windows_core::PCWSTR, lpwindowname : windows_core::PCWSTR) -> HWND);
     unsafe { FindWindowW(lpclassname.param().abi(), lpwindowname.param().abi()) }
+}
+#[inline]
+pub unsafe fn GdiFlush() -> windows_core::BOOL {
+    windows_core::link!("gdi32.dll" "system" fn GdiFlush() -> windows_core::BOOL);
+    unsafe { GdiFlush() }
 }
 #[inline]
 pub unsafe fn GetAsyncKeyState(vkey: i32) -> SHORT {
@@ -397,6 +481,11 @@ pub unsafe fn GetCurrentThreadId() -> DWORD {
 pub unsafe fn GetCursorPos(lppoint: LPPOINT) -> windows_core::BOOL {
     windows_core::link!("user32.dll" "system" fn GetCursorPos(lppoint : LPPOINT) -> windows_core::BOOL);
     unsafe { GetCursorPos(lppoint as _) }
+}
+#[inline]
+pub unsafe fn GetDC(hwnd: Option<HWND>) -> HDC {
+    windows_core::link!("user32.dll" "system" fn GetDC(hwnd : HWND) -> HDC);
+    unsafe { GetDC(hwnd.unwrap_or(core::mem::zeroed()) as _) }
 }
 #[inline]
 pub unsafe fn GetDlgItem(hdlg: Option<HWND>, niddlgitem: i32) -> HWND {
@@ -506,6 +595,11 @@ pub unsafe fn GetMonitorInfoW(hmonitor: HMONITOR, lpmi: LPMONITORINFO) -> window
 pub unsafe fn GetNativeSystemInfo(lpsysteminfo: LPSYSTEM_INFO) {
     windows_core::link!("kernel32.dll" "system" fn GetNativeSystemInfo(lpsysteminfo : LPSYSTEM_INFO));
     unsafe { GetNativeSystemInfo(lpsysteminfo as _) }
+}
+#[inline]
+pub unsafe fn GetOpenFileNameW(param0: LPOPENFILENAMEW) -> windows_core::BOOL {
+    windows_core::link!("comdlg32.dll" "system" fn GetOpenFileNameW(param0 : LPOPENFILENAMEW) -> windows_core::BOOL);
+    unsafe { GetOpenFileNameW(param0 as _) }
 }
 #[inline]
 pub unsafe fn GetProcessHandleCount(
@@ -1132,6 +1226,11 @@ pub unsafe fn ReleaseCapture() -> windows_core::BOOL {
     unsafe { ReleaseCapture() }
 }
 #[inline]
+pub unsafe fn ReleaseDC(hwnd: Option<HWND>, hdc: HDC) -> i32 {
+    windows_core::link!("user32.dll" "system" fn ReleaseDC(hwnd : HWND, hdc : HDC) -> i32);
+    unsafe { ReleaseDC(hwnd.unwrap_or(core::mem::zeroed()) as _, hdc) }
+}
+#[inline]
 pub unsafe fn RtlNtStatusToDosError(status: windows_core::NTSTATUS) -> ULONG {
     windows_core::link!("ntdll.dll" "system" fn RtlNtStatusToDosError(status : windows_core::NTSTATUS) -> ULONG);
     unsafe { RtlNtStatusToDosError(status) }
@@ -1182,6 +1281,11 @@ pub unsafe fn SHGetKnownFolderPath(
 pub unsafe fn ScreenToClient(hwnd: HWND, lppoint: LPPOINT) -> windows_core::BOOL {
     windows_core::link!("user32.dll" "system" fn ScreenToClient(hwnd : HWND, lppoint : LPPOINT) -> windows_core::BOOL);
     unsafe { ScreenToClient(hwnd, lppoint as _) }
+}
+#[inline]
+pub unsafe fn SelectObject(hdc: HDC, h: HGDIOBJ) -> HGDIOBJ {
+    windows_core::link!("gdi32.dll" "system" fn SelectObject(hdc : HDC, h : HGDIOBJ) -> HGDIOBJ);
+    unsafe { SelectObject(hdc, h) }
 }
 #[inline]
 pub unsafe fn SendInput(cinputs: UINT, pinputs: LPINPUT, cbsize: i32) -> UINT {
@@ -1731,22 +1835,105 @@ pub struct ACL {
     pub Sbz2: WORD,
 }
 pub type ATOM = u16;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BITMAPINFO {
+    pub bmiHeader: BITMAPINFOHEADER,
+    pub bmiColors: [RGBQUAD; 1],
+}
+impl Default for BITMAPINFO {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BITMAPINFOHEADER {
+    pub biSize: DWORD,
+    pub biWidth: LONG,
+    pub biHeight: LONG,
+    pub biPlanes: WORD,
+    pub biBitCount: WORD,
+    pub biCompression: DWORD,
+    pub biSizeImage: DWORD,
+    pub biXPelsPerMeter: LONG,
+    pub biYPelsPerMeter: LONG,
+    pub biClrUsed: DWORD,
+    pub biClrImportant: DWORD,
+}
+pub const BI_RGB: i32 = 0;
 pub const BM_GETCHECK: i32 = 240;
 pub const BM_SETCHECK: i32 = 241;
 pub type BOOLEAN = u8;
 pub const BST_CHECKED: i32 = 1;
 pub type BYTE = u8;
+pub const CBN_EDITCHANGE: i32 = 5;
 pub const CBN_SELCHANGE: i32 = 1;
 pub const CB_ADDSTRING: i32 = 323;
 pub const CB_GETCURSEL: i32 = 327;
+pub const CB_GETLBTEXT: i32 = 328;
+pub const CB_GETLBTEXTLEN: i32 = 329;
 pub const CB_RESETCONTENT: i32 = 331;
 pub const CB_SETCURSEL: i32 = 334;
+pub const CC_FULLOPEN: i32 = 2;
+pub const CC_RGBINIT: i32 = 1;
 pub const CF_UNICODETEXT: i32 = 13;
 pub type CHAR = i8;
+#[repr(C, packed(1))]
+#[cfg(target_arch = "x86")]
+#[derive(Clone, Copy)]
+pub struct CHOOSECOLORW {
+    pub lStructSize: DWORD,
+    pub hwndOwner: HWND,
+    pub hInstance: HWND,
+    pub rgbResult: COLORREF,
+    pub lpCustColors: *mut COLORREF,
+    pub Flags: DWORD,
+    pub lCustData: LPARAM,
+    pub lpfnHook: LPCCHOOKPROC,
+    pub lpTemplateName: windows_core::PCWSTR,
+}
+#[cfg(target_arch = "x86")]
+impl Default for CHOOSECOLORW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C)]
+#[cfg(any(
+    target_arch = "aarch64",
+    target_arch = "arm64ec",
+    target_arch = "x86_64"
+))]
+#[derive(Clone, Copy, Debug)]
+pub struct CHOOSECOLORW {
+    pub lStructSize: DWORD,
+    pub hwndOwner: HWND,
+    pub hInstance: HWND,
+    pub rgbResult: COLORREF,
+    pub lpCustColors: *mut COLORREF,
+    pub Flags: DWORD,
+    pub lCustData: LPARAM,
+    pub lpfnHook: LPCCHOOKPROC,
+    pub lpTemplateName: windows_core::PCWSTR,
+}
+#[cfg(any(
+    target_arch = "aarch64",
+    target_arch = "arm64ec",
+    target_arch = "x86_64"
+))]
+impl Default for CHOOSECOLORW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
 pub type CLSCTX = i32;
 pub const CLSCTX_INPROC_SERVER: CLSCTX = 1;
 pub type COINIT = i32;
+pub const COINIT_APARTMENTTHREADED: COINIT = 2;
+pub const COINIT_DISABLE_OLE1DDE: COINIT = 4;
 pub const COINIT_MULTITHREADED: COINIT = 0;
+pub type COLORREF = u32;
 pub const COLOR_WINDOW: i32 = 5;
 pub const COLOR_WINDOWTEXT: i32 = 8;
 pub type CONTROLTYPEID = i32;
@@ -1822,6 +2009,7 @@ pub struct D2D1_PIXEL_FORMAT {
 }
 pub type D2D1_PRESENT_OPTIONS = i32;
 pub const D2D1_PRESENT_OPTIONS_NONE: D2D1_PRESENT_OPTIONS = 0;
+pub type D2D1_RECT_F = D2D_RECT_F;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct D2D1_RENDER_TARGET_PROPERTIES {
@@ -1842,6 +2030,14 @@ pub type D2D1_TEXT_ANTIALIAS_MODE = i32;
 pub const D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE: D2D1_TEXT_ANTIALIAS_MODE = 1;
 pub const D2DERR_RECREATE_TARGET: windows_core::HRESULT =
     windows_core::HRESULT(0x8899000C_u32 as _);
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct D2D_RECT_F {
+    pub left: FLOAT,
+    pub top: FLOAT,
+    pub right: FLOAT,
+    pub bottom: FLOAT,
+}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct D2D_SIZE_U {
@@ -1905,6 +2101,7 @@ pub struct DECIMAL_1_0 {
     pub Mid32: ULONG,
 }
 pub const DELETE: i32 = 65536;
+pub const DIB_RGB_COLORS: i32 = 0;
 pub type DLGPROC = Option<
     unsafe extern "system" fn(
         param0: HWND,
@@ -1933,7 +2130,9 @@ pub type DWRITE_FONT_STRETCH = i32;
 pub const DWRITE_FONT_STRETCH_NORMAL: DWRITE_FONT_STRETCH = 5;
 pub type DWRITE_FONT_STYLE = i32;
 pub const DWRITE_FONT_STYLE_NORMAL: DWRITE_FONT_STYLE = 0;
+pub const DWRITE_FONT_STYLE_OBLIQUE: DWRITE_FONT_STYLE = 1;
 pub type DWRITE_FONT_WEIGHT = i32;
+pub const DWRITE_FONT_WEIGHT_BOLD: DWRITE_FONT_WEIGHT = 700;
 pub const DWRITE_FONT_WEIGHT_NORMAL: DWRITE_FONT_WEIGHT = 400;
 pub type DWRITE_PARAGRAPH_ALIGNMENT = i32;
 pub const DWRITE_PARAGRAPH_ALIGNMENT_CENTER: DWRITE_PARAGRAPH_ALIGNMENT = 2;
@@ -2021,6 +2220,14 @@ pub const FILE_SHARE_WRITE: i32 = 2;
 pub const FILE_SYNCHRONOUS_IO_NONALERT: i32 = 32;
 pub const FILE_TRAVERSE: i32 = 32;
 pub type FLOAT = f32;
+pub type FONTENUMPROCW = Option<
+    unsafe extern "system" fn(
+        param0: *const LOGFONTW,
+        param1: *const TEXTMETRICW,
+        param2: DWORD,
+        param3: LPARAM,
+    ) -> i32,
+>;
 pub const FSCTL_DELETE_REPARSE_POINT: i32 = 589996;
 pub const FSCTL_GET_REPARSE_POINT: i32 = 589992;
 pub const FSCTL_SET_REPARSE_POINT: i32 = 589988;
@@ -2043,6 +2250,12 @@ pub struct HARDWAREINPUT {
     pub wParamL: WORD,
     pub wParamH: WORD,
 }
+pub type HBITMAP = *mut HBITMAP__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HBITMAP__ {
+    pub unused: i32,
+}
 pub type HBRUSH = *mut HBRUSH__;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -2051,6 +2264,13 @@ pub struct HBRUSH__ {
 }
 pub const HCF_HIGHCONTRASTON: i32 = 1;
 pub type HCURSOR = *mut HICON__;
+pub type HDC = *mut HDC__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HDC__ {
+    pub unused: i32,
+}
+pub type HGDIOBJ = *mut core::ffi::c_void;
 pub type HGLOBAL = *mut core::ffi::c_void;
 pub type HICON = *mut HICON__;
 #[repr(C)]
@@ -2250,6 +2470,18 @@ impl ID2D1RenderTarget {
             .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
+    pub unsafe fn FillRectangle<P1>(&self, rect: *const D2D1_RECT_F, brush: P1)
+    where
+        P1: windows_core::Param<ID2D1Brush>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).FillRectangle)(
+                windows_core::Interface::as_raw(self),
+                rect,
+                brush.param().abi(),
+            );
+        }
+    }
     pub unsafe fn DrawTextLayout<P1, P2>(
         &self,
         origin: windows_numerics::Vector2,
@@ -2338,7 +2570,11 @@ pub struct ID2D1RenderTarget_Vtbl {
     CreateMesh: usize,
     DrawLine: usize,
     DrawRectangle: usize,
-    FillRectangle: usize,
+    pub FillRectangle: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *const D2D1_RECT_F,
+        *mut core::ffi::c_void,
+    ),
     DrawRoundedRectangle: usize,
     FillRoundedRectangle: usize,
     DrawEllipse: usize,
@@ -2492,6 +2728,19 @@ windows_core::imp::define_interface!(
 );
 windows_core::imp::interface_hierarchy!(IDWriteFactory, windows_core::IUnknown);
 impl IDWriteFactory {
+    pub unsafe fn GetSystemFontCollection(
+        &self,
+        fontcollection: *mut Option<IDWriteFontCollection>,
+        checkforupdates: bool,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetSystemFontCollection)(
+                windows_core::Interface::as_raw(self),
+                fontcollection as _,
+                checkforupdates.into(),
+            )
+        }
+    }
     pub unsafe fn CreateTextFormat<P1>(
         &self,
         fontfamilyname: *const WCHAR,
@@ -2550,7 +2799,11 @@ impl IDWriteFactory {
 #[repr(C)]
 pub struct IDWriteFactory_Vtbl {
     pub base__: windows_core::IUnknown_Vtbl,
-    GetSystemFontCollection: usize,
+    pub GetSystemFontCollection: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        windows_core::BOOL,
+    ) -> windows_core::HRESULT,
     CreateCustomFontCollection: usize,
     RegisterFontCollectionLoader: usize,
     UnregisterFontCollectionLoader: usize,
@@ -2597,15 +2850,373 @@ windows_core::imp::define_interface!(
     0xa84cee02_3eea_4eee_a827_87c1a02a0fcc
 );
 windows_core::imp::interface_hierarchy!(IDWriteFontCollection, windows_core::IUnknown);
+impl IDWriteFontCollection {
+    pub unsafe fn GetFontFamilyCount(&self) -> UINT32 {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetFontFamilyCount)(
+                windows_core::Interface::as_raw(self),
+            )
+        }
+    }
+    pub unsafe fn GetFontFamily(&self, index: UINT32) -> windows_core::Result<IDWriteFontFamily> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFontFamily)(
+                windows_core::Interface::as_raw(self),
+                index,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn FindFamilyName(
+        &self,
+        familyname: *const WCHAR,
+        index: *mut UINT32,
+        exists: *mut windows_core::BOOL,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).FindFamilyName)(
+                windows_core::Interface::as_raw(self),
+                familyname,
+                index as _,
+                exists as _,
+            )
+        }
+    }
+}
 #[repr(C)]
 pub struct IDWriteFontCollection_Vtbl {
     pub base__: windows_core::IUnknown_Vtbl,
-    GetFontFamilyCount: usize,
-    GetFontFamily: usize,
-    FindFamilyName: usize,
+    pub GetFontFamilyCount: unsafe extern "system" fn(*mut core::ffi::c_void) -> UINT32,
+    pub GetFontFamily: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        UINT32,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub FindFamilyName: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *const WCHAR,
+        *mut UINT32,
+        *mut windows_core::BOOL,
+    ) -> windows_core::HRESULT,
     GetFontFromFontFace: usize,
 }
 impl windows_core::RuntimeName for IDWriteFontCollection {}
+windows_core::imp::define_interface!(
+    IDWriteFontFamily,
+    IDWriteFontFamily_Vtbl,
+    0xda20d8ef_812a_4c43_9802_62ec4abd7add
+);
+impl core::ops::Deref for IDWriteFontFamily {
+    type Target = IDWriteFontList;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+windows_core::imp::interface_hierarchy!(IDWriteFontFamily, windows_core::IUnknown, IDWriteFontList);
+impl IDWriteFontFamily {
+    pub unsafe fn GetFamilyNames(&self) -> windows_core::Result<IDWriteLocalizedStrings> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFamilyNames)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IDWriteFontFamily_Vtbl {
+    pub base__: IDWriteFontList_Vtbl,
+    pub GetFamilyNames: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    GetFirstMatchingFont: usize,
+    GetMatchingFonts: usize,
+}
+impl windows_core::RuntimeName for IDWriteFontFamily {}
+windows_core::imp::define_interface!(
+    IDWriteFontList,
+    IDWriteFontList_Vtbl,
+    0x1a0d8438_1d97_4ec1_aef9_a2fb86ed6acb
+);
+windows_core::imp::interface_hierarchy!(IDWriteFontList, windows_core::IUnknown);
+#[repr(C)]
+pub struct IDWriteFontList_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    GetFontCollection: usize,
+    GetFontCount: usize,
+    GetFont: usize,
+}
+impl windows_core::RuntimeName for IDWriteFontList {}
+windows_core::imp::define_interface!(
+    IDWriteLocalizedStrings,
+    IDWriteLocalizedStrings_Vtbl,
+    0x08256209_099a_4b34_b86d_c22b110e7771
+);
+windows_core::imp::interface_hierarchy!(IDWriteLocalizedStrings, windows_core::IUnknown);
+impl IDWriteLocalizedStrings {
+    pub unsafe fn GetCount(&self) -> UINT32 {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetCount)(windows_core::Interface::as_raw(self))
+        }
+    }
+    pub unsafe fn FindLocaleName(
+        &self,
+        localename: *const WCHAR,
+        index: *mut UINT32,
+        exists: *mut windows_core::BOOL,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).FindLocaleName)(
+                windows_core::Interface::as_raw(self),
+                localename,
+                index as _,
+                exists as _,
+            )
+        }
+    }
+    pub unsafe fn GetLocaleNameLength(
+        &self,
+        index: UINT32,
+        length: *mut UINT32,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetLocaleNameLength)(
+                windows_core::Interface::as_raw(self),
+                index,
+                length as _,
+            )
+        }
+    }
+    pub unsafe fn GetLocaleName(
+        &self,
+        index: UINT32,
+        localename: *mut WCHAR,
+        size: UINT32,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetLocaleName)(
+                windows_core::Interface::as_raw(self),
+                index,
+                localename as _,
+                size,
+            )
+        }
+    }
+    pub unsafe fn GetStringLength(
+        &self,
+        index: UINT32,
+        length: *mut UINT32,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetStringLength)(
+                windows_core::Interface::as_raw(self),
+                index,
+                length as _,
+            )
+        }
+    }
+    pub unsafe fn GetString(
+        &self,
+        index: UINT32,
+        stringbuffer: *mut WCHAR,
+        size: UINT32,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetString)(
+                windows_core::Interface::as_raw(self),
+                index,
+                stringbuffer as _,
+                size,
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IDWriteLocalizedStrings_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    pub GetCount: unsafe extern "system" fn(*mut core::ffi::c_void) -> UINT32,
+    pub FindLocaleName: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *const WCHAR,
+        *mut UINT32,
+        *mut windows_core::BOOL,
+    ) -> windows_core::HRESULT,
+    pub GetLocaleNameLength: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        UINT32,
+        *mut UINT32,
+    ) -> windows_core::HRESULT,
+    pub GetLocaleName: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        UINT32,
+        *mut WCHAR,
+        UINT32,
+    ) -> windows_core::HRESULT,
+    pub GetStringLength: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        UINT32,
+        *mut UINT32,
+    ) -> windows_core::HRESULT,
+    pub GetString: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        UINT32,
+        *mut WCHAR,
+        UINT32,
+    ) -> windows_core::HRESULT,
+}
+pub trait IDWriteLocalizedStrings_Impl: windows_core::IUnknownImpl {
+    fn GetCount(&self) -> UINT32;
+    fn FindLocaleName(
+        &self,
+        localename: *const WCHAR,
+        index: *mut UINT32,
+        exists: *mut windows_core::BOOL,
+    ) -> windows_core::HRESULT;
+    fn GetLocaleNameLength(&self, index: UINT32, length: *mut UINT32) -> windows_core::HRESULT;
+    fn GetLocaleName(
+        &self,
+        index: UINT32,
+        localename: *mut WCHAR,
+        size: UINT32,
+    ) -> windows_core::HRESULT;
+    fn GetStringLength(&self, index: UINT32, length: *mut UINT32) -> windows_core::HRESULT;
+    fn GetString(
+        &self,
+        index: UINT32,
+        stringbuffer: *mut WCHAR,
+        size: UINT32,
+    ) -> windows_core::HRESULT;
+}
+impl IDWriteLocalizedStrings_Vtbl {
+    pub const fn new<Identity: IDWriteLocalizedStrings_Impl, const OFFSET: isize>() -> Self {
+        unsafe extern "system" fn GetCount<
+            Identity: IDWriteLocalizedStrings_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+        ) -> UINT32 {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IDWriteLocalizedStrings_Impl::GetCount(this)
+            }
+        }
+        unsafe extern "system" fn FindLocaleName<
+            Identity: IDWriteLocalizedStrings_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            localename: *const WCHAR,
+            index: *mut UINT32,
+            exists: *mut windows_core::BOOL,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IDWriteLocalizedStrings_Impl::FindLocaleName(
+                    this,
+                    core::mem::transmute_copy(&localename),
+                    core::mem::transmute_copy(&index),
+                    core::mem::transmute_copy(&exists),
+                )
+            }
+        }
+        unsafe extern "system" fn GetLocaleNameLength<
+            Identity: IDWriteLocalizedStrings_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            index: UINT32,
+            length: *mut UINT32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IDWriteLocalizedStrings_Impl::GetLocaleNameLength(
+                    this,
+                    core::mem::transmute_copy(&index),
+                    core::mem::transmute_copy(&length),
+                )
+            }
+        }
+        unsafe extern "system" fn GetLocaleName<
+            Identity: IDWriteLocalizedStrings_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            index: UINT32,
+            localename: *mut WCHAR,
+            size: UINT32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IDWriteLocalizedStrings_Impl::GetLocaleName(
+                    this,
+                    core::mem::transmute_copy(&index),
+                    core::mem::transmute_copy(&localename),
+                    core::mem::transmute_copy(&size),
+                )
+            }
+        }
+        unsafe extern "system" fn GetStringLength<
+            Identity: IDWriteLocalizedStrings_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            index: UINT32,
+            length: *mut UINT32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IDWriteLocalizedStrings_Impl::GetStringLength(
+                    this,
+                    core::mem::transmute_copy(&index),
+                    core::mem::transmute_copy(&length),
+                )
+            }
+        }
+        unsafe extern "system" fn GetString<
+            Identity: IDWriteLocalizedStrings_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            index: UINT32,
+            stringbuffer: *mut WCHAR,
+            size: UINT32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IDWriteLocalizedStrings_Impl::GetString(
+                    this,
+                    core::mem::transmute_copy(&index),
+                    core::mem::transmute_copy(&stringbuffer),
+                    core::mem::transmute_copy(&size),
+                )
+            }
+        }
+        Self {
+            base__: windows_core::IUnknown_Vtbl::new::<Identity, OFFSET>(),
+            GetCount: GetCount::<Identity, OFFSET>,
+            FindLocaleName: FindLocaleName::<Identity, OFFSET>,
+            GetLocaleNameLength: GetLocaleNameLength::<Identity, OFFSET>,
+            GetLocaleName: GetLocaleName::<Identity, OFFSET>,
+            GetStringLength: GetStringLength::<Identity, OFFSET>,
+            GetString: GetString::<Identity, OFFSET>,
+        }
+    }
+    pub fn matches(iid: &windows_core::GUID) -> bool {
+        iid == &<IDWriteLocalizedStrings as windows_core::Interface>::IID
+    }
+}
+impl windows_core::RuntimeName for IDWriteLocalizedStrings {}
 windows_core::imp::define_interface!(
     IDWriteTextFormat,
     IDWriteTextFormat_Vtbl,
@@ -3829,12 +4440,31 @@ pub type LONG = i32;
 pub type LONGLONG = i64;
 pub type LONG_PTR = isize;
 pub type LPARAM = isize;
+pub type LPCCHOOKPROC = Option<
+    unsafe extern "system" fn(
+        param0: HWND,
+        param1: UINT,
+        param2: WPARAM,
+        param3: LPARAM,
+    ) -> UINT_PTR,
+>;
+pub type LPCHOOSECOLORW = *mut CHOOSECOLORW;
 pub type LPCVOID = *const core::ffi::c_void;
 pub type LPDWORD = *mut u32;
 pub type LPFILETIME = *mut FILETIME;
 pub type LPINPUT = *mut INPUT;
+pub type LPLOGFONTW = *mut LOGFONTW;
 pub type LPMONITORINFO = *mut MONITORINFO;
 pub type LPMSG = *mut MSG;
+pub type LPOFNHOOKPROC = Option<
+    unsafe extern "system" fn(
+        param0: HWND,
+        param1: UINT,
+        param2: WPARAM,
+        param3: LPARAM,
+    ) -> UINT_PTR,
+>;
+pub type LPOPENFILENAMEW = *mut OPENFILENAMEW;
 pub type LPOVERLAPPED = *mut OVERLAPPED;
 pub type LPPOINT = *mut POINT;
 pub type LPRECT = *mut RECT;
@@ -3895,6 +4525,7 @@ pub const NIF_INFO: i32 = 16;
 pub const NIF_MESSAGE: i32 = 1;
 pub const NIF_SHOWTIP: i32 = 128;
 pub const NIF_TIP: i32 = 4;
+pub const NIIF_ERROR: i32 = 3;
 pub const NIIF_INFO: i32 = 1;
 pub const NIM_ADD: i32 = 0;
 pub const NIM_DELETE: i32 = 2;
@@ -4051,6 +4682,86 @@ impl Default for OBJECT_ATTRIBUTES {
 pub const OBJID_CLIENT: LONG = 0xFFFFFFFC_u32 as _;
 pub const OBJID_WINDOW: LONG = 0x0_u32 as _;
 pub const OBJ_CASE_INSENSITIVE: i32 = 64;
+pub const OFN_EXPLORER: i32 = 524288;
+pub const OFN_FILEMUSTEXIST: i32 = 4096;
+pub const OFN_NOCHANGEDIR: i32 = 8;
+pub const OFN_PATHMUSTEXIST: i32 = 2048;
+#[repr(C, packed(1))]
+#[cfg(target_arch = "x86")]
+#[derive(Clone, Copy)]
+pub struct OPENFILENAMEW {
+    pub lStructSize: DWORD,
+    pub hwndOwner: HWND,
+    pub hInstance: HINSTANCE,
+    pub lpstrFilter: windows_core::PCWSTR,
+    pub lpstrCustomFilter: windows_core::PWSTR,
+    pub nMaxCustFilter: DWORD,
+    pub nFilterIndex: DWORD,
+    pub lpstrFile: windows_core::PWSTR,
+    pub nMaxFile: DWORD,
+    pub lpstrFileTitle: windows_core::PWSTR,
+    pub nMaxFileTitle: DWORD,
+    pub lpstrInitialDir: windows_core::PCWSTR,
+    pub lpstrTitle: windows_core::PCWSTR,
+    pub Flags: DWORD,
+    pub nFileOffset: WORD,
+    pub nFileExtension: WORD,
+    pub lpstrDefExt: windows_core::PCWSTR,
+    pub lCustData: LPARAM,
+    pub lpfnHook: LPOFNHOOKPROC,
+    pub lpTemplateName: windows_core::PCWSTR,
+    pub pvReserved: *mut core::ffi::c_void,
+    pub dwReserved: DWORD,
+    pub FlagsEx: DWORD,
+}
+#[cfg(target_arch = "x86")]
+impl Default for OPENFILENAMEW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C)]
+#[cfg(any(
+    target_arch = "aarch64",
+    target_arch = "arm64ec",
+    target_arch = "x86_64"
+))]
+#[derive(Clone, Copy, Debug)]
+pub struct OPENFILENAMEW {
+    pub lStructSize: DWORD,
+    pub hwndOwner: HWND,
+    pub hInstance: HINSTANCE,
+    pub lpstrFilter: windows_core::PCWSTR,
+    pub lpstrCustomFilter: windows_core::PWSTR,
+    pub nMaxCustFilter: DWORD,
+    pub nFilterIndex: DWORD,
+    pub lpstrFile: windows_core::PWSTR,
+    pub nMaxFile: DWORD,
+    pub lpstrFileTitle: windows_core::PWSTR,
+    pub nMaxFileTitle: DWORD,
+    pub lpstrInitialDir: windows_core::PCWSTR,
+    pub lpstrTitle: windows_core::PCWSTR,
+    pub Flags: DWORD,
+    pub nFileOffset: WORD,
+    pub nFileExtension: WORD,
+    pub lpstrDefExt: windows_core::PCWSTR,
+    pub lCustData: LPARAM,
+    pub lpfnHook: LPOFNHOOKPROC,
+    pub lpTemplateName: windows_core::PCWSTR,
+    pub pvReserved: *mut core::ffi::c_void,
+    pub dwReserved: DWORD,
+    pub FlagsEx: DWORD,
+}
+#[cfg(any(
+    target_arch = "aarch64",
+    target_arch = "arm64ec",
+    target_arch = "x86_64"
+))]
+impl Default for OPENFILENAMEW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct OVERLAPPED {
@@ -4144,6 +4855,14 @@ pub type REGSAM = u32;
 pub const REG_BINARY: u32 = 3;
 pub const REG_EXPAND_SZ: u32 = 2;
 pub const REG_SZ: u32 = 1;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RGBQUAD {
+    pub rgbBlue: BYTE,
+    pub rgbGreen: BYTE,
+    pub rgbRed: BYTE,
+    pub rgbReserved: BYTE,
+}
 pub const RRF_NOEXPAND: i32 = 268435456;
 pub const RRF_RT_ANY: i32 = 65535;
 pub const RRF_RT_REG_DWORD: i32 = 16;
@@ -4207,6 +4926,7 @@ pub const SM_CYSMICON: i32 = 50;
 pub const SPI_GETHIGHCONTRAST: i32 = 66;
 pub const SPI_GETNONCLIENTMETRICS: i32 = 41;
 pub const SPI_SETWORKAREA: i32 = 47;
+pub const SRCCOPY: DWORD = 13369376;
 pub const STILL_ACTIVE: windows_core::NTSTATUS = windows_core::NTSTATUS(0x103_u32 as _);
 pub const SWP_NOACTIVATE: i32 = 16;
 pub const SWP_NOMOVE: i32 = 2;
@@ -4285,6 +5005,30 @@ pub const TCM_GETCURSEL: i32 = 4875;
 pub const TCM_INSERTITEMW: i32 = 4926;
 pub const TCM_SETCURSEL: i32 = 4876;
 pub const TCN_SELCHANGE: u32 = 4294966745;
+#[repr(C, packed(4))]
+#[derive(Clone, Copy, Default)]
+pub struct TEXTMETRICW {
+    pub tmHeight: LONG,
+    pub tmAscent: LONG,
+    pub tmDescent: LONG,
+    pub tmInternalLeading: LONG,
+    pub tmExternalLeading: LONG,
+    pub tmAveCharWidth: LONG,
+    pub tmMaxCharWidth: LONG,
+    pub tmWeight: LONG,
+    pub tmOverhang: LONG,
+    pub tmDigitizedAspectX: LONG,
+    pub tmDigitizedAspectY: LONG,
+    pub tmFirstChar: WCHAR,
+    pub tmLastChar: WCHAR,
+    pub tmDefaultChar: WCHAR,
+    pub tmBreakChar: WCHAR,
+    pub tmItalic: BYTE,
+    pub tmUnderlined: BYTE,
+    pub tmStruckOut: BYTE,
+    pub tmPitchAndFamily: BYTE,
+    pub tmCharSet: BYTE,
+}
 pub const TH32CS_SNAPTHREAD: i32 = 4;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

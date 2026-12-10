@@ -219,7 +219,7 @@ main section > * { max-width: 1000px; margin-left: auto; margin-right: auto; }
 #template-error { color: #ffd3c7; min-height: 1.5rem; }
 .taskbar[data-theme="light"] { background: #edf0f4; color: #172b42; }
 .taskbar[data-theme="dark"] { background: #17212d; color: #fff; }
-@media (prefers-color-scheme: light) { .taskbar[data-theme="system"] { background: #edf0f4; color: #172b42; } }
+@media (prefers-color-scheme: light) { .taskbar:is([data-theme="system"], [data-theme="taskbar"]) { background: #edf0f4; color: #172b42; } }
 .playground {
   display: grid;
   grid-template-columns: 1fr 1fr;

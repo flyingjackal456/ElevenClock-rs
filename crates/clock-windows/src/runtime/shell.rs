@@ -104,6 +104,7 @@ mod tests {
             },
             taskbar_rect: rect(-1920, 1032, 1920, 48),
             clock_rect: None,
+            show_desktop: None,
             monitor: MonitorId(1),
             monitor_rect: rect(-1920, 0, 1920, 1080),
             dpi: 144,

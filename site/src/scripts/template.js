@@ -27,7 +27,7 @@ export function validateTemplate(value) {
   if (maximum > 512) throw Error('The rendered clock would be too long.');
   const font = Number(value.font);
   if (!Number.isInteger(font) || font < 6 || font > 24) throw Error('Choose a size from 6 to 24 pt.');
-  if (!['system', 'light', 'dark'].includes(value.theme)) throw Error('Choose a supported theme.');
+  if (!['system', 'light', 'dark', 'taskbar'].includes(value.theme)) throw Error('Choose a supported theme.');
   return { format, font, theme: value.theme };
 }
 const encode = text => encodeURIComponent(text).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);

@@ -26,7 +26,7 @@ use crate::{
     },
     update_check::{self, CheckResult, Failure, UpdateRuntime, native::Worker},
 };
-use clock_core::{Monitors, Theme, format::PRESETS, template::TemplateError};
+use clock_core::{FontColor, Monitors, Theme, format::PRESETS, template::TemplateError};
 use std::{cell::Cell, cell::RefCell, fmt, time::Instant};
 use windows_core::{PCWSTR, PWSTR, w};
 
@@ -39,19 +39,22 @@ const PAGE_APPEARANCE: i32 = 112;
 const PAGE_STARTUP: i32 = 113;
 const PAGE_SUPPORT: i32 = 114;
 const PAGE_TEMPLATES: i32 = 115;
-const PAGES: [i32; 5] = [
+const PAGE_INTERACTION: i32 = 116;
+const PAGES: [i32; 6] = [
     PAGE_DATE,
     PAGE_APPEARANCE,
     PAGE_STARTUP,
     PAGE_SUPPORT,
     PAGE_TEMPLATES,
+    PAGE_INTERACTION,
 ];
-const PAGE_TITLES: [&str; 5] = [
+const PAGE_TITLES: [&str; 6] = [
     "Date and time",
     "Appearance",
     "Startup",
     "Support",
     "Templates",
+    "Interaction",
 ];
 pub const ID_TEMPLATE_NAME: i32 = 1601;
 pub const ID_TEMPLATE_LIST: i32 = 1602;
@@ -88,6 +91,17 @@ pub const ID_FONT: i32 = 1303;
 const ID_FONT_SPIN: i32 = 1304;
 const ID_FONT_ERROR: i32 = 1305;
 pub const ID_THEME: i32 = 1306;
+const ID_BOLD: i32 = 1307;
+const ID_COVER: i32 = 1317;
+const ID_ITALIC: i32 = 1308;
+const ID_CUSTOM_COLOR: i32 = 1309;
+const ID_COLOR_PICK: i32 = 1310;
+const ID_FONT_FAMILY: i32 = 1311;
+const ID_CLICK_CALENDAR: i32 = 1312;
+const ID_CLICK_LAUNCH: i32 = 1313;
+const ID_CLICK_PATH: i32 = 1314;
+const ID_CLICK_BROWSE: i32 = 1315;
+const ID_CLICK_ERROR: i32 = 1316;
 
 /// Startup page: the status text, the checkbox that is the registration itself,
 /// Repair startup entry, and the line that says how the last of those went.
@@ -221,6 +235,20 @@ fn get_text(hwnd: HWND) -> String {
             GetWindowTextW(hwnd, PWSTR(buffer.as_mut_ptr()), buffer.len() as i32).max(0) as usize;
         String::from_utf16_lossy(&buffer[..copied])
     }
+}
+/// The text of a combo box's selected list item.
+fn selected_item(combo: HWND) -> Option<String> {
+    let index = usize::try_from(send(combo, CB_GETCURSEL as u32, 0, 0)).ok()?;
+    let length = usize::try_from(send(combo, CB_GETLBTEXTLEN as u32, index, 0)).ok()?;
+    let mut buffer = vec![0u16; length + 1];
+    let copied = send(
+        combo,
+        CB_GETLBTEXT as u32,
+        index,
+        buffer.as_mut_ptr() as isize,
+    );
+    let copied = usize::try_from(copied).ok()?.min(length);
+    Some(String::from_utf16_lossy(&buffer[..copied]))
 }
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(Some(0)).collect()
@@ -871,7 +899,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         }
         add_string(preset, "Custom format");
         let theme = control(dialog, PAGE_APPEARANCE, ID_THEME);
-        for label in ["System (follow Windows)", "Light", "Dark"] {
+        for label in ["System (follow Windows)", "Light", "Dark", "Match taskbar"] {
             add_string(theme, label);
         }
         let font = control(dialog, PAGE_APPEARANCE, ID_FONT);
@@ -908,6 +936,13 @@ impl<S: PreferencesStore> SettingsWindow<S> {
             let format = control(dialog, PAGE_DATE, ID_FORMAT);
             set_text(format, &draft.format);
             set_text(control(dialog, PAGE_APPEARANCE, ID_FONT), &draft.font_size);
+            // The family list is machine state; refresh it with the draft text.
+            let family_combo = control(dialog, PAGE_APPEARANCE, ID_FONT_FAMILY);
+            send(family_combo, CB_RESETCONTENT as u32, 0, 0);
+            for family in crate::render::font_families() {
+                add_string(family_combo, &family);
+            }
+            set_text(family_combo, &draft.font_family);
             checked(
                 control(dialog, PAGE_APPEARANCE, ID_MONITORS_PRIMARY),
                 draft.monitors == Monitors::Primary,
@@ -920,12 +955,41 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                 Theme::System => 0,
                 Theme::Light => 1,
                 Theme::Dark => 2,
+                Theme::TaskbarMatch => 3,
             };
             send(
                 control(dialog, PAGE_APPEARANCE, ID_THEME),
                 CB_SETCURSEL as u32,
                 theme,
                 0,
+            );
+            checked(
+                control(dialog, PAGE_APPEARANCE, ID_BOLD),
+                draft.text_style.bold,
+            );
+            checked(
+                control(dialog, PAGE_APPEARANCE, ID_ITALIC),
+                draft.text_style.italic,
+            );
+            checked(
+                control(dialog, PAGE_APPEARANCE, ID_CUSTOM_COLOR),
+                draft.font_color.is_some(),
+            );
+            checked(
+                control(dialog, PAGE_INTERACTION, ID_CLICK_CALENDAR),
+                !draft.click_launch,
+            );
+            checked(
+                control(dialog, PAGE_INTERACTION, ID_COVER),
+                draft.cover_notifications,
+            );
+            checked(
+                control(dialog, PAGE_INTERACTION, ID_CLICK_LAUNCH),
+                draft.click_launch,
+            );
+            set_text(
+                control(dialog, PAGE_INTERACTION, ID_CLICK_PATH),
+                &draft.click_path,
             );
         });
         // A newer app wrote the saved data: nothing here may be edited or saved.
@@ -937,11 +1001,31 @@ impl<S: PreferencesStore> SettingsWindow<S> {
             (PAGE_APPEARANCE, ID_MONITORS_PRIMARY),
             (PAGE_APPEARANCE, ID_MONITORS_ALL),
             (PAGE_APPEARANCE, ID_FONT),
+            (PAGE_APPEARANCE, ID_FONT_FAMILY),
             (PAGE_APPEARANCE, ID_FONT_SPIN),
             (PAGE_APPEARANCE, ID_THEME),
+            (PAGE_APPEARANCE, ID_BOLD),
+            (PAGE_APPEARANCE, ID_ITALIC),
+            (PAGE_APPEARANCE, ID_CUSTOM_COLOR),
+            (PAGE_APPEARANCE, ID_COLOR_PICK),
+            (PAGE_INTERACTION, ID_CLICK_CALENDAR),
+            (PAGE_INTERACTION, ID_CLICK_LAUNCH),
+            (PAGE_INTERACTION, ID_COVER),
         ] {
             enable(dialog, control(dialog, page_id, id), editable);
         }
+        // The path field follows its radio button.
+        let launch_on = self.controller.draft().click_launch && editable;
+        enable(
+            dialog,
+            control(dialog, PAGE_INTERACTION, ID_CLICK_PATH),
+            launch_on,
+        );
+        enable(
+            dialog,
+            control(dialog, PAGE_INTERACTION, ID_CLICK_BROWSE),
+            launch_on,
+        );
     }
 
     /// Messages, preview and button states from the draft. Never rewrites an edit
@@ -968,11 +1052,16 @@ impl<S: PreferencesStore> SettingsWindow<S> {
             let font_message = problems
                 .font
                 .as_deref()
+                .or(problems.font_family.as_deref())
                 .or(problems.fit.as_deref())
                 .unwrap_or("");
             set_text(
                 control(dialog, PAGE_APPEARANCE, ID_FONT_ERROR),
                 font_message,
+            );
+            set_text(
+                control(dialog, PAGE_INTERACTION, ID_CLICK_ERROR),
+                problems.click_path.as_deref().unwrap_or(""),
             );
             set_text(control(dialog, PAGE_DATE, ID_PREVIEW), &evaluation.preview);
         });
@@ -1357,7 +1446,67 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         }
     }
 
-    /// Take the text of both edit controls as the draft. Multi-line edits send no
+    /// The built-in Windows colour dialog (comdlg32). Returns the chosen colour
+    /// on OK, `None` on cancel or error.
+    fn pick_color(&self, dialog: HWND) -> Option<FontColor> {
+        // Start from the draft's colour, not from black.
+        let current = self.controller.draft().font_color.map_or(0, |c| {
+            COLORREF::from(c.r) | COLORREF::from(c.g) << 8 | COLORREF::from(c.b) << 16
+        });
+        // ChooseColorW requires lpCustColors to point at 16 valid values; a
+        // NULL there crashes the dialog on Windows. The array need not outlive
+        // the call.
+        let mut cust = [0 as COLORREF; 16];
+        let mut cc = CHOOSECOLORW {
+            lStructSize: std::mem::size_of::<CHOOSECOLORW>() as u32,
+            hwndOwner: dialog,
+            rgbResult: current,
+            lpCustColors: cust.as_mut_ptr(),
+            Flags: (CC_FULLOPEN | CC_RGBINIT) as u32,
+            ..Default::default()
+        };
+        // SAFETY: ChooseColorW fills in rgbResult; no borrowed state crosses the
+        // call and it runs on the dialog thread outside any window callback.
+        let ok = unsafe { ChooseColorW(&mut cc) };
+        ok.as_bool().then(|| {
+            FontColor::new(
+                (cc.rgbResult & 0xff) as u8,
+                ((cc.rgbResult >> 8) & 0xff) as u8,
+                ((cc.rgbResult >> 16) & 0xff) as u8,
+            )
+        })
+    }
+
+    /// The standard file picker, for the click-action path. `None` on cancel.
+    fn browse_path(&self, dialog: HWND) -> Option<String> {
+        let mut buffer = vec![0u16; 1024];
+        // Double-NUL-terminated filter list, plus its own terminating NUL.
+        let filter: Vec<u16> = "Programs and documents\0*.exe;*.lnk;*.bat;*.cmd;*.msc;*\0\0"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let mut ofn = OPENFILENAMEW {
+            lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: dialog,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            lpstrFile: PWSTR(buffer.as_mut_ptr()),
+            nMaxFile: buffer.len() as u32,
+            Flags: (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOCHANGEDIR) as u32,
+            ..Default::default()
+        };
+        let _com = crate::apartment::Apartment::enter();
+        // SAFETY: GetOpenFileNameW fills in lpstrFile; the buffers outlive the
+        // call and no borrowed state crosses it.
+        let ok = unsafe { GetOpenFileNameW(&mut ofn) };
+        ok.as_bool()
+            .then(|| {
+                let len = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+                String::from_utf16_lossy(&buffer[..len])
+            })
+            .filter(|text| !text.trim().is_empty())
+    }
+
+    /// Take the text of the edit controls as the draft. Multi-line edits send no
     /// notification when their text is set from outside (for example by assistive
     /// technology), so the controls, not the notifications, are the source of truth.
     fn pull_inputs(&mut self, dialog: HWND) {
@@ -1365,6 +1514,17 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         self.controller.set_format(&format);
         let font = get_text(control(dialog, PAGE_APPEARANCE, ID_FONT));
         self.controller.set_font_size(&font);
+        let family = get_text(control(dialog, PAGE_APPEARANCE, ID_FONT_FAMILY));
+        self.controller.set_font_family(&family);
+        let launch = send(
+            control(dialog, PAGE_INTERACTION, ID_CLICK_LAUNCH),
+            BM_GETCHECK as u32,
+            0,
+            0,
+        ) == 1;
+        self.controller.set_click_launch(launch);
+        let path = get_text(control(dialog, PAGE_INTERACTION, ID_CLICK_PATH));
+        self.controller.set_click_path(&path);
     }
 
     fn handle<P: Platform>(&mut self, dialog: HWND, event: UiEvent, runtime: &mut Runtime<P>) {
@@ -1397,6 +1557,64 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                 (id, _) if id == IDCANCEL => self.finish(dialog),
                 (id, _) if id == IDOK => self.apply(dialog, runtime, true),
                 (ID_APPLY, _) => self.apply(dialog, runtime, false),
+                (ID_COVER, 0) => {
+                    let on = send(
+                        control(dialog, PAGE_INTERACTION, ID_COVER),
+                        BM_GETCHECK as u32,
+                        0,
+                        0,
+                    ) == 1;
+                    self.controller.set_cover_notifications(on);
+                    edited(self, runtime);
+                }
+                (ID_BOLD, 0) => {
+                    let on = send(
+                        control(dialog, PAGE_APPEARANCE, ID_BOLD),
+                        BM_GETCHECK as u32,
+                        0,
+                        0,
+                    ) == 1;
+                    self.controller.set_bold(on);
+                    edited(self, runtime);
+                }
+                (ID_ITALIC, 0) => {
+                    let on = send(
+                        control(dialog, PAGE_APPEARANCE, ID_ITALIC),
+                        BM_GETCHECK as u32,
+                        0,
+                        0,
+                    ) == 1;
+                    self.controller.set_italic(on);
+                    edited(self, runtime);
+                }
+                (ID_CUSTOM_COLOR, 0) => {
+                    let on = send(
+                        control(dialog, PAGE_APPEARANCE, ID_CUSTOM_COLOR),
+                        BM_GETCHECK as u32,
+                        0,
+                        0,
+                    ) == 1;
+                    if on {
+                        match self.pick_color(dialog) {
+                            Some(color) => self.controller.set_font_color(Some(color)),
+                            // Closing the dialog without choosing leaves nothing
+                            // checked and no colour set.
+                            None => {
+                                checked(control(dialog, PAGE_APPEARANCE, ID_CUSTOM_COLOR), false)
+                            }
+                        }
+                    } else {
+                        self.controller.set_font_color(None);
+                    }
+                    edited(self, runtime);
+                }
+                (ID_COLOR_PICK, 0) => {
+                    if let Some(color) = self.pick_color(dialog) {
+                        checked(control(dialog, PAGE_APPEARANCE, ID_CUSTOM_COLOR), true);
+                        self.controller.set_font_color(Some(color));
+                        edited(self, runtime);
+                    }
+                }
                 (ID_AUTO_UPDATE, 0) if !self.support.environment.managed => {
                     self.controller.set_update_check_enabled(
                         send(item(dialog, ID_AUTO_UPDATE), BM_GETCHECK as u32, 0, 0) == 1,
@@ -1481,6 +1699,54 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                     self.controller.set_font_size(&text);
                     edited(self, runtime);
                 }
+                (ID_CLICK_CALENDAR, 0) | (ID_CLICK_LAUNCH, 0) => {
+                    let launch = send(
+                        control(dialog, PAGE_INTERACTION, ID_CLICK_LAUNCH),
+                        BM_GETCHECK as u32,
+                        0,
+                        0,
+                    ) == 1;
+                    self.controller.set_click_launch(launch);
+                    // The path field only matters while its radio is chosen.
+                    let editable = !self.controller.saving_blocked();
+                    enable(
+                        dialog,
+                        control(dialog, PAGE_INTERACTION, ID_CLICK_PATH),
+                        launch && editable,
+                    );
+                    enable(
+                        dialog,
+                        control(dialog, PAGE_INTERACTION, ID_CLICK_BROWSE),
+                        launch && editable,
+                    );
+                    edited(self, runtime);
+                }
+                (ID_CLICK_PATH, EN_CHANGE) => {
+                    let text = get_text(control(dialog, PAGE_INTERACTION, ID_CLICK_PATH));
+                    self.controller.set_click_path(&text);
+                    edited(self, runtime);
+                }
+                (ID_CLICK_BROWSE, 0) => {
+                    if let Some(path) = self.browse_path(dialog) {
+                        set_text(control(dialog, PAGE_INTERACTION, ID_CLICK_PATH), &path);
+                        self.controller.set_click_path(&path);
+                        edited(self, runtime);
+                    }
+                }
+                (ID_FONT_FAMILY, code)
+                    if code == CBN_EDITCHANGE as u32 || code == CBN_SELCHANGE as u32 =>
+                {
+                    let combo = control(dialog, PAGE_APPEARANCE, ID_FONT_FAMILY);
+                    // On a selection the edit field still holds the previous name.
+                    if code == CBN_SELCHANGE as u32
+                        && let Some(name) = selected_item(combo)
+                    {
+                        set_text(combo, &name);
+                    }
+                    let text = get_text(combo);
+                    self.controller.set_font_family(&text);
+                    edited(self, runtime);
+                }
                 (ID_MONITORS_PRIMARY, _) => {
                     self.controller.set_monitors(Monitors::Primary);
                     edited(self, runtime);
@@ -1498,6 +1764,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                     ) {
                         1 => Theme::Light,
                         2 => Theme::Dark,
+                        3 => Theme::TaskbarMatch,
                         _ => Theme::System,
                     };
                     self.controller.set_theme(theme);
@@ -1575,6 +1842,8 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         let problems = self.controller.evaluate(runtime, now).problems;
         let (page_id, id) = match problems.first() {
             Some(Field::FontSize) => (PAGE_APPEARANCE, ID_FONT),
+            Some(Field::FontFamily) => (PAGE_APPEARANCE, ID_FONT_FAMILY),
+            Some(Field::ClickPath) => (PAGE_INTERACTION, ID_CLICK_PATH),
             _ => (PAGE_DATE, ID_FORMAT),
         };
         select_page(dialog, page_id);

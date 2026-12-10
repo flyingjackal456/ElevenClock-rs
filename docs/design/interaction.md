@@ -4,9 +4,10 @@
 
 | Source | Result | Notes |
 | --- | --- | --- |
-| Left press **and** release inside an overlay | One calendar action: a single `SendInput` batch Win down, N down, N up, Win up | Mouse capture pairs press and release; release outside the slot or lost capture does nothing |
+| Left press **and** release inside an overlay | The configured click action: the Windows calendar (default — a single `SendInput` batch Win down, N down, N up, Win up) or `ShellExecuteW "open"` on the user's launch path (Settings → Interaction; surrounding quotes are dropped) | Mouse capture pairs press and release; release outside the slot or lost capture does nothing. A failed launch keeps the overlays, logs one generic line (no path) and shows a tray balloon, held until the icon returns if it is missing |
 | A second activation within 400 ms | Ignored | Win+N toggles the flyout; a double click must not open and close it |
-| Activation while Ctrl, Shift, Alt, Win or N is physically held | Nothing sent, overlay unchanged, cooldown not consumed | A held modifier would form a different shortcut; the user's keys are never released by the app |
+| A click inside the grown notification-area strip ("Cover the notification area" on) | The overlay owns the click and opens the notification center (the Win+N batch the calendar action already sends): `HTTRANSPARENT` fallthrough proved unreliable for clicks on the field shell, so the strip is an ordinary part of the window and the loop synthesizes the action | One window, no extra surface; the tray buttons under the strip are not clickable; Show Desktop is never covered |
+| Calendar or notification-center activation while Ctrl, Shift, Alt, Win or N is physically held | Nothing sent, overlay unchanged, cooldown not consumed | A held modifier would form a different shortcut; the user's keys are never released by the app. A configured program or document launches regardless |
 | `SendInput` inserts fewer than four events | Accepted key-downs are released, then **all overlays are hidden** and `Reason::ActionFailed` is recorded; no retry | The native clock stays reachable. Pause then Resume (or an Explorer restart) tries again |
 | Right click / touch press-and-hold on the overlay | Fixed menu at the pointer | `WM_CONTEXTMENU`, one menu per gesture |
 | Tray icon: context menu, mouse select, keyboard select (`NIN_SELECT`, `NIN_KEYSELECT`, `WM_CONTEXTMENU`) | The same fixed menu at the icon's anchor | Win+B reaches the notification area from the keyboard; a menu that just closed is not reopened by the second event Windows may send |
@@ -16,7 +17,7 @@
 | UIA **Invoke** on the overlay element | Same as a left click (queued to the UI thread) | See below |
 | Anything while paused, fullscreen-hidden, faulted, or for a stale generation | Ignored | The runtime re-checks the reducer's `OverlayState` before acting |
 
-Out of scope and absent: arbitrary commands, double/middle-click customization, keyboard
+Out of scope and absent: double/middle-click customization, keyboard
 shortcuts beyond standard menu navigation, a duplicated notification counter, shell
 injection, synthetic mouse relay. The menu has exactly three commands (`MenuCommand`).
 
@@ -35,7 +36,7 @@ invoke, only `Platform::open_calendar` changes.
   `IInvokeProvider`, server-side, host provider from the HWND).
 * **Name** = displayed text in reading order (`"12:34, 14/10/2026"`, trimmed, at most 256
   characters). **ControlType** = Button. **AutomationId** = `ElevenClock.Clock`. Help text
-  "Opens the calendar and notifications". Not keyboard focusable.
+  "Opens the calendar and notifications, or the program chosen in Settings". Not keyboard focusable.
 * **Pattern choice: Invoke only.** There is no Value pattern (a second copy of the same
   text) and **no UIA event is ever raised**, so a per-second format cannot produce a
   stream of announcements; a screen reader reads the current text on demand.

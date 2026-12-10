@@ -6,7 +6,9 @@ use crate::{
     interaction::{ACTIVATION_COOLDOWN, CalendarOutcome, MenuCommand, ScreenPoint},
     render::PixelSize,
 };
-use clock_core::{DiscoveryStrategy, MonitorId, Monitors, Preferences, TaskbarId, Theme};
+use clock_core::{
+    ClickAction, DiscoveryStrategy, MonitorId, Monitors, Preferences, TaskbarId, TextStyle, Theme,
+};
 use std::collections::{BTreeMap, HashSet};
 use time::format_description::well_known::Rfc3339;
 
@@ -37,6 +39,7 @@ fn bar(generation: u64, id: u64, clock: bool) -> TaskbarSnapshot {
         key: key(generation, id),
         taskbar_rect: rect(left, 1032, 1920, 48),
         clock_rect: clock.then(|| rect(left + 1800, 1032, 100, 48)),
+        show_desktop: None,
         monitor: MonitorId(id),
         monitor_rect: rect(left, 0, 1920, 1080),
         dpi: if id == 1 { 96 } else { 144 },
@@ -61,6 +64,7 @@ enum Call {
     Poll(Duration),
     ShellChanged(Option<ShellIdentity>),
     OpenCalendar(TaskbarKey),
+    Launch(String),
     ShowMenu(Option<ScreenPoint>, bool),
     OpenSettings,
     RestoreTray,
@@ -74,22 +78,29 @@ struct Fake {
     now: OffsetDateTime,
     appearance: SystemAppearance,
     font_changed: bool,
+    /// Every family override handed to the renderer.
+    families: Vec<Option<String>>,
     inventory_changed: bool,
     shell: Option<ShellIdentity>,
     observations: BTreeMap<u64, Observation>,
     overlays: HashSet<TaskbarKey>,
     paint_result: BTreeMap<u64, PaintResult>,
     created_bounds: Vec<PhysicalRect>,
+    bounds_changes: Vec<PhysicalRect>,
     create_error: bool,
     bounds_error: bool,
     overlay_failures: Vec<(TaskbarKey, Reason)>,
     calendar: CalendarOutcome,
+    /// Whether the next launch request is accepted by the shell.
+    launch_ok: bool,
     menu_choice: Option<MenuCommand>,
     /// Slot width the fake renderer needs; `None` means it cannot measure.
     fit_needs_width: Option<i32>,
     /// Measuring fails (a transient native error) instead of answering.
     fit_error: bool,
     fit_calls: Vec<(PixelSize, u32, u8)>,
+    /// Styles the fit check measured, in order.
+    fit_styles: Vec<TextStyle>,
     /// The tray icon is registered; a restore sets it to `tray_restore_succeeds`.
     tray_registered: bool,
     tray_restore_succeeds: bool,
@@ -102,20 +113,24 @@ impl Fake {
             now: wall("2026-10-14T12:00:30+00:00"),
             appearance: SystemAppearance::Light,
             font_changed: false,
+            families: Vec::new(),
             inventory_changed: false,
             shell: shell(10, 1),
             observations: BTreeMap::new(),
             overlays: HashSet::new(),
             paint_result: BTreeMap::new(),
             created_bounds: Vec::new(),
+            bounds_changes: Vec::new(),
             create_error: false,
             bounds_error: false,
             overlay_failures: Vec::new(),
             calendar: CalendarOutcome::Sent,
+            launch_ok: false,
             menu_choice: None,
             fit_needs_width: None,
             fit_error: false,
             fit_calls: Vec::new(),
+            fit_styles: Vec::new(),
             tray_registered: true,
             tray_restore_succeeds: true,
         }
@@ -133,6 +148,10 @@ impl Platform for Fake {
     }
     fn refresh_fonts(&mut self) -> bool {
         std::mem::take(&mut self.font_changed)
+    }
+    fn set_font_family(&mut self, family: Option<&str>) -> bool {
+        self.families.push(family.map(str::to_owned));
+        true
     }
     fn shell_identity(&mut self) -> Option<ShellIdentity> {
         self.shell
@@ -162,7 +181,12 @@ impl Platform for Fake {
                 tray: None,
             })
     }
-    fn create_overlay(&mut self, key: TaskbarKey, bounds: PhysicalRect) -> Result<(), String> {
+    fn create_overlay(
+        &mut self,
+        key: TaskbarKey,
+        bounds: PhysicalRect,
+        _: Option<(i32, i32)>,
+    ) -> Result<(), String> {
         self.calls.push(Call::Create(key));
         self.created_bounds.push(bounds);
         if self.create_error {
@@ -171,8 +195,14 @@ impl Platform for Fake {
         self.overlays.insert(key);
         Ok(())
     }
-    fn set_bounds(&mut self, key: TaskbarKey, _: PhysicalRect) -> Result<(), String> {
+    fn set_bounds(
+        &mut self,
+        key: TaskbarKey,
+        bounds: PhysicalRect,
+        _: Option<(i32, i32)>,
+    ) -> Result<(), String> {
         self.calls.push(Call::SetBounds(key));
+        self.bounds_changes.push(bounds);
         if self.bounds_error {
             return Err("SetWindowPos failed".into());
         }
@@ -200,9 +230,12 @@ impl Platform for Fake {
         region: PixelSize,
         dpi: u32,
         font_pt: u8,
+        style: TextStyle,
+        _: Option<&str>,
     ) -> Option<Result<Fit, RenderError>> {
         let needs = self.fit_needs_width?;
         self.fit_calls.push((region, dpi, font_pt));
+        self.fit_styles.push(style);
         if self.fit_error {
             return Some(Err(RenderError::InvalidMeasurement));
         }
@@ -227,6 +260,10 @@ impl Platform for Fake {
     fn open_calendar(&mut self, key: TaskbarKey) -> CalendarOutcome {
         self.calls.push(Call::OpenCalendar(key));
         self.calendar.clone()
+    }
+    fn launch_program(&mut self, path: &str) -> bool {
+        self.calls.push(Call::Launch(path.into()));
+        self.launch_ok
     }
     fn show_menu(&mut self, anchor: Option<ScreenPoint>, paused: bool) -> Option<MenuCommand> {
         self.calls.push(Call::ShowMenu(anchor, paused));
@@ -1414,6 +1451,46 @@ fn one_click_sends_one_calendar_action_for_the_clicked_taskbar() {
 }
 
 #[test]
+fn a_launch_click_action_replaces_the_calendar_action() {
+    let mut runtime = shown(Monitors::All);
+    runtime.handle(Input::Preferences(
+        Preferences {
+            click_action: ClickAction::Launch("C:\\Tools\\clock.bat".into()),
+            monitors: Monitors::All,
+            ..Preferences::default()
+        }
+        .validate()
+        .unwrap(),
+    ));
+    take(&mut runtime);
+
+    // The default shell answer is "unavailable": the click is reported, the
+    // calendar is never sent, and the overlays stay (the native clock was not
+    // involved in the failed launch).
+    click(&mut runtime, 1);
+    let calls = take(&mut runtime);
+    assert_eq!(calls, vec![Call::Launch("C:\\Tools\\clock.bat".into())]);
+    assert!(
+        runtime
+            .diagnostics()
+            .taskbars
+            .iter()
+            .all(|t| t.reason.is_none())
+    );
+
+    // A successful launch consumes the activation cooldown like the calendar does.
+    runtime.platform.launch_ok = true;
+    runtime.platform.mono += ACTIVATION_COOLDOWN;
+    click(&mut runtime, 1);
+    assert_eq!(
+        take(&mut runtime),
+        vec![Call::Launch("C:\\Tools\\clock.bat".into())]
+    );
+    click(&mut runtime, 1);
+    assert!(take(&mut runtime).is_empty(), "the cooldown coalesces");
+}
+
+#[test]
 fn rapid_repeat_clicks_coalesce_but_a_later_deliberate_click_works() {
     let mut runtime = shown(Monitors::All);
     click(&mut runtime, 1);
@@ -1702,13 +1779,27 @@ fn settings_fit_check_measures_only_selected_taskbars_with_a_known_clock_slot() 
     runtime.platform.fit_needs_width = Some(150);
     let now = wall("2026-10-13T09:15:00+02:00");
 
-    let primary = runtime.check(&fit_format(), 9, Monitors::Primary, now);
+    let primary = runtime.check(
+        &fit_format(),
+        9,
+        TextStyle::default(),
+        None,
+        Monitors::Primary,
+        now,
+    );
     assert_eq!(primary.len(), 1);
     assert!(primary[0].primary);
     assert_eq!(primary[0].overflow.required.width, 150);
     assert_eq!(primary[0].overflow.available.width, 100);
 
-    let all = runtime.check(&fit_format(), 14, Monitors::All, now);
+    let all = runtime.check(
+        &fit_format(),
+        14,
+        TextStyle::default(),
+        None,
+        Monitors::All,
+        now,
+    );
     assert_eq!(
         all.iter().map(|p| p.primary).collect::<Vec<_>>(),
         [true, false]
@@ -1746,20 +1837,75 @@ fn settings_fit_check_reports_nothing_when_it_fits_or_cannot_measure() {
     // A platform that cannot measure never blocks Apply.
     assert!(
         runtime
-            .check(&fit_format(), 9, Monitors::All, now)
+            .check(
+                &fit_format(),
+                9,
+                TextStyle::default(),
+                None,
+                Monitors::All,
+                now
+            )
             .is_empty()
     );
     runtime.platform.fit_needs_width = Some(100);
     assert!(
         runtime
-            .check(&fit_format(), 9, Monitors::All, now)
+            .check(
+                &fit_format(),
+                9,
+                TextStyle::default(),
+                None,
+                Monitors::All,
+                now
+            )
             .is_empty()
     );
     // Before discovery there are no slots at all.
     let mut fresh = Runtime::new(Fake::new(), prefs(Monitors::All));
     fresh.platform.fit_needs_width = Some(1_000);
-    assert!(fresh.check(&fit_format(), 9, Monitors::All, now).is_empty());
+    assert!(
+        fresh
+            .check(
+                &fit_format(),
+                9,
+                TextStyle::default(),
+                None,
+                Monitors::All,
+                now
+            )
+            .is_empty()
+    );
     assert!(fresh.platform.fit_calls.is_empty());
+}
+
+#[test]
+fn settings_fit_check_remeasures_when_the_style_changes() {
+    let mut runtime = runtime(Monitors::All);
+    discover(&mut runtime, 0, vec![bar(0, 1, true)]);
+    let now = wall("2026-10-13T09:15:00+02:00");
+    runtime.platform.fit_needs_width = Some(150);
+    let bold = TextStyle {
+        bold: true,
+        italic: false,
+    };
+    // The draft's style reaches the measurement, and the cached verdict only
+    // serves identical inputs.
+    runtime.check(&fit_format(), 9, bold, None, Monitors::All, now);
+    assert_eq!(runtime.platform.fit_styles, [bold]);
+    runtime.check(&fit_format(), 9, bold, None, Monitors::All, now);
+    assert_eq!(runtime.platform.fit_styles.len(), 1);
+    runtime.check(
+        &fit_format(),
+        9,
+        TextStyle {
+            bold: false,
+            italic: true,
+        },
+        None,
+        Monitors::All,
+        now,
+    );
+    assert_eq!(runtime.platform.fit_styles.len(), 2);
 }
 
 // ---- Performance guards: repeated work ------------------------------------
@@ -1783,7 +1929,7 @@ fn settings_fit_checks_on_several_displays_sample_and_measure_only_what_changed(
     let format = fit_format();
     let builds = WorstCase::builds();
 
-    let first = runtime.check(&format, 9, Monitors::All, now);
+    let first = runtime.check(&format, 9, TextStyle::default(), None, Monitors::All, now);
     assert_eq!(first.len(), 2);
     assert_eq!(
         measured(&runtime),
@@ -1794,17 +1940,27 @@ fn settings_fit_checks_on_several_displays_sample_and_measure_only_what_changed(
     // Every Settings refresh and the Apply after it repeat the same question.
     for seconds in [0, 1, 30, 45] {
         let later = now + time::Duration::seconds(seconds);
-        assert_eq!(runtime.check(&format, 9, Monitors::All, later), first);
+        assert_eq!(
+            runtime.check(&format, 9, TextStyle::default(), None, Monitors::All, later),
+            first
+        );
     }
     assert_eq!(measured(&runtime), 2);
     assert_eq!(WorstCase::builds(), builds + 1);
 
     // Changing which displays are selected measures that set, not the old one.
-    runtime.check(&format, 9, Monitors::Primary, now);
+    runtime.check(
+        &format,
+        9,
+        TextStyle::default(),
+        None,
+        Monitors::Primary,
+        now,
+    );
     assert_eq!(measured(&runtime), 3);
     // Only the second display's slot changes: both are measured again.
     runtime.snapshots.get_mut(&2).unwrap().clock_rect = Some(rect(-120, 1032, 120, 48));
-    runtime.check(&format, 9, Monitors::All, now);
+    runtime.check(&format, 9, TextStyle::default(), None, Monitors::All, now);
     assert_eq!(measured(&runtime), 5);
     assert_eq!(
         WorstCase::builds(),
@@ -1814,7 +1970,7 @@ fn settings_fit_checks_on_several_displays_sample_and_measure_only_what_changed(
 
     // A different format replaces the sweep and the verdict.
     let other = CompiledFormat::parse("%H:%M").unwrap();
-    runtime.check(&other, 9, Monitors::All, now);
+    runtime.check(&other, 9, TextStyle::default(), None, Monitors::All, now);
     assert_eq!(measured(&runtime), 7);
     assert_eq!(WorstCase::builds(), builds + 2);
 }
@@ -1828,13 +1984,22 @@ fn a_transient_measurement_failure_is_retried_not_held_as_a_fit() {
     let now = wall("2026-10-13T09:15:00+02:00");
     let format = fit_format();
     for round in 1..=3 {
-        assert!(runtime.check(&format, 9, Monitors::All, now).is_empty());
+        assert!(
+            runtime
+                .check(&format, 9, TextStyle::default(), None, Monitors::All, now)
+                .is_empty()
+        );
         assert_eq!(measured(&runtime), 2 * round, "measured again each time");
     }
     runtime.platform.fit_error = false;
-    assert_eq!(runtime.check(&format, 9, Monitors::All, now).len(), 2);
+    assert_eq!(
+        runtime
+            .check(&format, 9, TextStyle::default(), None, Monitors::All, now)
+            .len(),
+        2
+    );
     assert_eq!(measured(&runtime), 8);
-    runtime.check(&format, 9, Monitors::All, now);
+    runtime.check(&format, 9, TextStyle::default(), None, Monitors::All, now);
     assert_eq!(measured(&runtime), 8, "the success is held");
 }
 
@@ -1849,6 +2014,11 @@ fn only_a_changed_format_source_resamples_the_worst_case() {
             font_size_pt,
             theme,
             monitors: Monitors::All,
+            font_color: None,
+            text_style: TextStyle::default(),
+            font_family: None,
+            cover_notifications: false,
+            click_action: ClickAction::default(),
         }
         .validate()
         .unwrap();
@@ -2142,8 +2312,147 @@ fn failed_move_hides_immediately_and_recreates_at_latest_bounds() {
         &[Call::Destroy(key(0, 1)), Call::Create(key(0, 1))]
     );
     assert_eq!(paints(&calls), 1);
-    assert_eq!(runtime.platform.created_bounds.last(), Some(&bounds));
+    assert_eq!(
+        runtime.platform.created_bounds.last(),
+        Some(&grow_placement(bounds, false, None, rect(0, 1032, 1920, 48)).0)
+    );
     assert_eq!(runtime.diagnostics().taskbars[0].reason, None);
+}
+
+#[test]
+fn toggling_the_cover_replaces_overlay_bounds_without_a_restart() {
+    let mut runtime = runtime(Monitors::Primary);
+    discover(&mut runtime, 0, vec![bar(0, 1, true)]);
+    // Cover off: the sliver only.
+    assert_eq!(
+        runtime.platform.created_bounds.last(),
+        Some(&rect(1797, 1032, 106, 48))
+    );
+    let mut prefs = Preferences {
+        cover_notifications: true,
+        ..Preferences::default()
+    };
+    prefs.monitors = Monitors::Primary;
+    runtime.handle(Input::Preferences(prefs.validate().unwrap()));
+    // Cover on: grown right to the taskbar edge (the fixture has no
+    // Show Desktop button), live, with no restart.
+    assert_eq!(
+        runtime.platform.bounds_changes.last(),
+        Some(&rect(1797, 1032, 123, 48))
+    );
+}
+
+#[test]
+fn placement_grows_slivers_and_optionally_covers_the_notification_area() {
+    let taskbar = rect(0, 1032, 1920, 48);
+    let clock = rect(1700, 1032, 100, 48);
+    let show_desktop = rect(1900, 1032, 20, 48);
+
+    // 5c: slivers on both sides; nothing click-through while the cover is off.
+    let (bounds, strip) = grow_placement(clock, false, Some(show_desktop), taskbar);
+    assert_eq!((bounds.left(), bounds.right()), (1697, 1803));
+    assert_eq!(strip, None);
+
+    // 5b: the cover grows right to Show Desktop's left edge, and the strip is
+    // exactly that span (click-through; Show Desktop itself stays visible).
+    let (bounds, strip) = grow_placement(clock, true, Some(show_desktop), taskbar);
+    assert_eq!((bounds.left(), bounds.right()), (1697, 1900));
+    assert_eq!(strip, Some((1800, 1900)));
+
+    // No Show Desktop (secondary taskbar): the cover reaches the taskbar edge.
+    let (bounds, strip) = grow_placement(clock, true, None, taskbar);
+    assert_eq!((bounds.right(), strip), (1920, Some((1800, 1920))));
+
+    // A clock flush to the taskbar edge cannot grow outward past it.
+    let edge = rect(1820, 1032, 100, 48);
+    let (bounds, _) = grow_placement(edge, false, None, taskbar);
+    assert_eq!((bounds.left(), bounds.right()), (1817, 1920));
+}
+
+fn cover_prefs(cover: bool) -> ValidatedPreferences {
+    Preferences {
+        cover_notifications: cover,
+        ..Preferences::default()
+    }
+    .validate()
+    .unwrap()
+}
+
+#[test]
+fn a_saved_font_family_reaches_the_renderer_before_the_first_paint() {
+    let saved = Preferences {
+        font_family: Some("Courier New".into()),
+        ..Preferences::default()
+    }
+    .validate()
+    .unwrap();
+    let runtime = Runtime::new(Fake::new(), saved);
+    assert_eq!(
+        runtime.platform.families,
+        vec![Some("Courier New".to_owned())]
+    );
+}
+
+#[test]
+fn toggling_the_cover_never_paints_a_hidden_overlay() {
+    let mut runtime = runtime(Monitors::Primary);
+    discover(&mut runtime, 0, vec![bar(0, 1, true)]);
+    runtime.handle(Input::Signal(Signal::SessionLocked));
+    take(&mut runtime);
+    runtime.handle(Input::Preferences(cover_prefs(true)));
+    let calls = take(&mut runtime);
+    assert!(calls.contains(&Call::SetBounds(key(0, 1))));
+    assert_eq!(paints(&calls), 0);
+}
+
+#[test]
+fn a_moved_show_desktop_button_replaces_the_overlay_while_the_clock_stays() {
+    let mut runtime = runtime(Monitors::Primary);
+    runtime.handle(Input::Preferences(cover_prefs(true)));
+    let mut taskbar = bar(0, 1, true);
+    taskbar.show_desktop = Some(rect(1910, 1032, 10, 48));
+    discover(&mut runtime, 0, vec![taskbar.clone()]);
+    take(&mut runtime);
+
+    taskbar.show_desktop = Some(rect(1905, 1032, 15, 48));
+    runtime.handle(Input::Signal(Signal::TopologyChanged));
+    advance(&mut runtime, Duration::from_secs(5));
+    discover(&mut runtime, 0, vec![taskbar]);
+    assert_eq!(
+        runtime.platform.bounds_changes.last(),
+        Some(&rect(1797, 1032, 108, 48))
+    );
+    assert_eq!(paints(&take(&mut runtime)), 1);
+}
+
+#[test]
+fn slivers_and_the_cover_never_reach_show_desktop_on_either_side() {
+    let taskbar = rect(0, 1032, 1920, 48);
+    let clock = rect(1805, 1032, 100, 48);
+    // A merged clock ends where Show Desktop starts, cover on or off.
+    let adjacent = rect(1905, 1032, 15, 48);
+    for cover in [false, true] {
+        let (bounds, strip) = grow_placement(clock, cover, Some(adjacent), taskbar);
+        assert_eq!((bounds.left(), bounds.right(), strip), (1802, 1905, None));
+    }
+    // Mirrored taskbar: the button is before the clock, so nothing is covered.
+    let clock = rect(15, 1032, 100, 48);
+    let (bounds, strip) = grow_placement(clock, true, Some(rect(0, 1032, 15, 48)), taskbar);
+    assert_eq!((bounds.left(), bounds.right(), strip), (15, 118, None));
+}
+
+#[test]
+fn text_stays_on_the_clock_when_the_overlay_covers_the_notification_area() {
+    let clock = rect(1700, 1032, 100, 48);
+    let taskbar = rect(0, 1032, 1920, 48);
+    let desktop = Some(rect(1900, 1032, 20, 48));
+    let plain = overlay_layout(clock, grow_placement(clock, false, desktop, taskbar));
+    assert_eq!((plain.text_area, plain.divider_x), (Some((3, 100)), None));
+    let covered = overlay_layout(clock, grow_placement(clock, true, desktop, taskbar));
+    assert_eq!(
+        (covered.text_area, covered.divider_x),
+        (Some((3, 100)), Some(103))
+    );
 }
 
 #[test]
@@ -2227,8 +2536,16 @@ fn settings_fit_cache_reuses_measurements_and_invalidates_changed_inputs() {
     runtime.platform.fit_needs_width = Some(110);
     let format = CompiledFormat::parse("%H:%M").unwrap();
     let now = runtime.platform.now;
-    let check =
-        |runtime: &mut Runtime<Fake>, font, time| runtime.check(&format, font, Monitors::All, time);
+    let check = |runtime: &mut Runtime<Fake>, font, time| {
+        runtime.check(
+            &format,
+            font,
+            TextStyle::default(),
+            None,
+            Monitors::All,
+            time,
+        )
+    };
     assert_eq!(check(&mut runtime, 9, now).len(), 1);
     assert_eq!(check(&mut runtime, 9, now).len(), 1);
     assert_eq!(runtime.platform.fit_calls.len(), 1);
@@ -2252,6 +2569,8 @@ fn settings_fit_cache_reuses_measurements_and_invalidates_changed_inputs() {
     runtime.check(
         &CompiledFormat::parse("%S").unwrap(),
         10,
+        TextStyle::default(),
+        None,
         Monitors::All,
         now,
     );

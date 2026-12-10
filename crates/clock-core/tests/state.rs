@@ -24,6 +24,7 @@ fn snapshot(id: u64, generation: u64) -> TaskbarSnapshot {
         monitor_rect: PhysicalRect::new(-1920, -1080, 1920, 1080).unwrap(),
         taskbar_rect: PhysicalRect::new(-1920, -40, 1920, 40).unwrap(),
         clock_rect: Some(PhysicalRect::new(-120, -40, 120, 40).unwrap()),
+        show_desktop: None,
         dpi: 144,
         primary: id == 1,
         visibility: TaskbarVisibility::Visible,
@@ -169,6 +170,74 @@ fn reconcile_geometry_theme_and_preferences_without_duplicate_windows() {
     assert!(effects.contains(&Effect::ArmTimer(Duration::from_secs(1))));
     let (_, effects) = reduce(state, Event::PreferencesApplied(prefs("%H:%M:%S")));
     assert!(effects.is_empty());
+}
+
+#[test]
+fn style_and_color_only_changes_repaint_the_overlays() {
+    let state = ready();
+    // A style-only change must dirty the overlays even though the text is the same.
+    let bold = Preferences {
+        format: "%H:%M".into(),
+        monitors: Monitors::All,
+        text_style: TextStyle {
+            bold: true,
+            italic: false,
+        },
+        ..Preferences::default()
+    }
+    .validate()
+    .unwrap();
+    let (state, effects) = reduce(state, Event::PreferencesApplied(bold.clone()));
+    assert_eq!(paints(&effects), 2); // one per visible taskbar
+    // Identical preferences again: no new work.
+    let (_, effects) = reduce(state, Event::PreferencesApplied(bold));
+    assert!(effects.is_empty());
+}
+
+/// Each appearance preference repaints on its own, so every case changes exactly
+/// one field from the same starting point and then clears it again.
+#[test]
+fn each_font_preference_repaints_on_its_own() {
+    let base = || Preferences {
+        format: "%H:%M".into(),
+        monitors: Monitors::All,
+        ..Preferences::default()
+    };
+    let changes = [
+        Preferences {
+            text_style: TextStyle {
+                bold: true,
+                italic: false,
+            },
+            ..base()
+        },
+        Preferences {
+            text_style: TextStyle {
+                bold: false,
+                italic: true,
+            },
+            ..base()
+        },
+        Preferences {
+            font_color: Some(FontColor::new(1, 2, 3)),
+            ..base()
+        },
+        Preferences {
+            font_family: Some("Courier New".into()),
+            ..base()
+        },
+    ];
+    for changed in changes {
+        let plain = base().validate().unwrap();
+        let (state, _) = reduce(ready(), Event::PreferencesApplied(plain.clone()));
+        let changed = changed.validate().unwrap();
+        let (state, effects) = reduce(state, Event::PreferencesApplied(changed.clone()));
+        assert_eq!(paints(&effects), 2, "{changed:?}"); // one per visible taskbar
+        let (state, effects) = reduce(state, Event::PreferencesApplied(changed));
+        assert!(effects.is_empty());
+        let (_, effects) = reduce(state, Event::PreferencesApplied(plain));
+        assert_eq!(paints(&effects), 2);
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! CI; they do not replace the interactive DPI/theme screenshot matrix.
 #![cfg(windows)]
 
-use clock_core::{ClockText, Preferences};
+use clock_core::{ClockText, FontColor, Preferences, TextStyle};
 use clock_windows::bindings::{
     CheckHandle, CreateWindowExW, DestroyWindow, GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess,
     GetGuiResources, GetProcessHandleCount, HWND, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
@@ -78,7 +78,12 @@ fn request<'a>(case: &'a Case, dpi: u32, font_pt: u8) -> PaintRequest<'a> {
         worst_case: &case.worst_case,
         dpi,
         font_pt,
+        style: TextStyle::default(),
+        font_color: None,
         palette: Palette::DARK,
+        edge: None,
+        divider_x: None,
+        text_area: None,
     }
 }
 /// Typical Windows 11 clock-only region: 74 x 48 at 96 DPI (hosted-desktop evidence).
@@ -127,6 +132,56 @@ fn identical_inputs_do_not_repaint_and_a_new_theme_does() {
     surface.mark_dirty();
     assert_eq!(
         surface.paint(&renderer, &light).unwrap(),
+        PaintOutcome::Painted
+    );
+}
+#[test]
+fn style_and_color_changes_force_a_new_frame() {
+    let renderer = Renderer::new().unwrap();
+    let case = case("%H:%M");
+    let (width, height) = region(96);
+    let host = Host::new(width, height);
+    let mut surface = renderer.create_surface(host.0);
+    assert_eq!(
+        surface.paint(&renderer, &request(&case, 96, 9)).unwrap(),
+        PaintOutcome::Painted
+    );
+    let styled = PaintRequest {
+        style: TextStyle {
+            bold: true,
+            italic: true,
+        },
+        font_color: Some(FontColor::new(255, 0, 0)),
+        ..request(&case, 96, 9)
+    };
+    assert_eq!(
+        surface.paint(&renderer, &styled).unwrap(),
+        PaintOutcome::Painted
+    );
+    assert_eq!(
+        surface.paint(&renderer, &styled).unwrap(),
+        PaintOutcome::Unchanged
+    );
+}
+#[test]
+fn text_is_fitted_to_the_clock_area_inside_a_covering_window() {
+    let renderer = Renderer::new().unwrap();
+    let case = case("%A %d %B %Y");
+    let (width, height) = region(96);
+    // Wide enough for the long date, with the text held to the clock's own slot.
+    let host = Host::new(width * 8, height);
+    let mut surface = renderer.create_surface(host.0);
+    let covering = PaintRequest {
+        text_area: Some((3, width)),
+        divider_x: Some(3 + width),
+        ..request(&case, 96, 9)
+    };
+    assert!(matches!(
+        surface.paint(&renderer, &covering).unwrap(),
+        PaintOutcome::Overflow(_)
+    ));
+    assert_eq!(
+        surface.paint(&renderer, &request(&case, 96, 9)).unwrap(),
         PaintOutcome::Painted
     );
 }
@@ -228,13 +283,27 @@ fn iso_week_fit_is_a_subset_of_the_default_fit_for_all_supported_fonts_and_dpis(
     for dpi in [96, 120, 144, 192] {
         for font_pt in 6..=24 {
             let Fit::Fits(default_layout) = renderer
-                .plan_fit(&default.text, &default.worst_case, roomy, dpi, font_pt)
+                .plan_fit(
+                    &default.text,
+                    &default.worst_case,
+                    roomy,
+                    dpi,
+                    font_pt,
+                    TextStyle::default(),
+                )
                 .unwrap()
             else {
                 panic!("default must fit roomy slot");
             };
             let Fit::Fits(iso_layout) = renderer
-                .plan_fit(&iso.text, &iso.worst_case, roomy, dpi, font_pt)
+                .plan_fit(
+                    &iso.text,
+                    &iso.worst_case,
+                    roomy,
+                    dpi,
+                    font_pt,
+                    TextStyle::default(),
+                )
                 .unwrap()
             else {
                 panic!("ISO must fit roomy slot");
@@ -441,6 +510,7 @@ fn multiline_large_font_shrinks_and_paints_at_all_scales() {
                 clock_windows::render::PixelSize { width, height },
                 dpi,
                 24,
+                TextStyle::default(),
             )
             .unwrap();
         let clock_windows::render::Fit::Fits(layout) = fit else {

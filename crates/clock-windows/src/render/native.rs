@@ -7,19 +7,20 @@ use super::{
     padding_px, plan_fit,
 };
 use crate::bindings::{
-    D2D_SIZE_U, D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_DRAW_TEXT_OPTIONS_NONE,
+    D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_DRAW_TEXT_OPTIONS_NONE,
     D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_PIXEL_FORMAT,
     D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
     D2D1_RENDER_TARGET_USAGE_NONE, D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1CreateFactory,
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER,
-    DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP, DWriteCreateFactory,
-    DXGI_FORMAT_B8G8R8A8_UNORM, GetClientRect, HWND, ID2D1Factory, ID2D1HwndRenderTarget,
-    ID2D1SolidColorBrush, IDWriteFactory, IDWriteTextFormat, NONCLIENTMETRICSW, RECT,
-    SPI_GETNONCLIENTMETRICS, SystemParametersInfoW,
+    DWRITE_FONT_STYLE_OBLIQUE, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_NORMAL,
+    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_METRICS,
+    DWRITE_WORD_WRAPPING_NO_WRAP, DWriteCreateFactory, DXGI_FORMAT_B8G8R8A8_UNORM, GetClientRect,
+    HWND, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1SolidColorBrush, IDWriteFactory,
+    IDWriteFontCollection, IDWriteTextFormat, NONCLIENTMETRICSW, RECT, SPI_GETNONCLIENTMETRICS,
+    SystemParametersInfoW,
 };
 use crate::theme::{Palette, Rgb};
-use clock_core::ClockText;
+use clock_core::{ClockText, FontColor, TextStyle};
 use std::marker::PhantomData;
 use windows_core::{HRESULT, Interface};
 use windows_numerics::Vector2;
@@ -30,6 +31,27 @@ const RECREATE_TARGET: HRESULT = HRESULT(0x8899000Cu32 as i32);
 const FALLBACK_FONT: &str = "Segoe UI";
 /// Layout box used only to measure a line; large enough that nothing wraps.
 const MEASURE_BOX: f32 = 16_384.0;
+
+/// Luminance step of the clock/cover divider: lighter than a dark
+/// background, darker than a light one. Field-tuned; 16/255 reads as a seam.
+const DIVIDER_DELTA: u8 = 64;
+
+fn subtle_divider(background: Rgb) -> Rgb {
+    let lum = (u32::from(background.r) + u32::from(background.g) + u32::from(background.b)) / 3;
+    if lum >= 128 {
+        Rgb::new(
+            background.r.saturating_sub(DIVIDER_DELTA),
+            background.g.saturating_sub(DIVIDER_DELTA),
+            background.b.saturating_sub(DIVIDER_DELTA),
+        )
+    } else {
+        Rgb::new(
+            background.r.saturating_add(DIVIDER_DELTA),
+            background.g.saturating_add(DIVIDER_DELTA),
+            background.b.saturating_add(DIVIDER_DELTA),
+        )
+    }
+}
 
 fn native(operation: &'static str) -> impl FnOnce(windows_core::Error) -> RenderError {
     move |error| RenderError::Native {
@@ -80,6 +102,80 @@ fn system_font_family() -> String {
     }
 }
 
+fn dwrite_factory() -> windows_core::Result<IDWriteFactory> {
+    // SAFETY: a plain factory request with the interface's own IID.
+    unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, &IDWriteFactory::IID) }
+        .and_then(|factory| factory.cast())
+}
+
+/// The installed font families, for the Settings pulldown. English names where
+/// the collection has them (the names the validation matches), else the first.
+pub fn font_families() -> Vec<String> {
+    let Ok(factory) = dwrite_factory() else {
+        return Vec::new();
+    };
+    // SAFETY: shared factory on this thread; every interface outlives its use.
+    let mut collection: Option<IDWriteFontCollection> = None;
+    let _ = unsafe { factory.GetSystemFontCollection(&mut collection, false) };
+    let Some(collection) = collection else {
+        return Vec::new();
+    };
+    let english = null_terminated("en-US");
+    let mut families = Vec::new();
+    for index in 0..unsafe { collection.GetFontFamilyCount() } {
+        let Ok(family) = (unsafe { collection.GetFontFamily(index) }) else {
+            continue;
+        };
+        let Ok(strings) = (unsafe { family.GetFamilyNames() }) else {
+            continue;
+        };
+        let count = unsafe { strings.GetCount() };
+        if count == 0 {
+            continue;
+        }
+        let mut locale = 0;
+        let mut exists = windows_core::BOOL(0);
+        let _ = unsafe { strings.FindLocaleName(english.as_ptr(), &mut locale, &mut exists) };
+        let pick = if exists.0 != 0 { locale } else { 0 };
+        let mut length = 0;
+        if unsafe { strings.GetStringLength(pick, &mut length) }.is_err() {
+            continue;
+        }
+        let mut buffer = vec![0u16; length as usize + 1];
+        let ok = unsafe { strings.GetString(pick, buffer.as_mut_ptr(), length + 1) }.is_ok();
+        if ok {
+            let name = String::from_utf16_lossy(&buffer[..length as usize]);
+            if !name.is_empty() {
+                families.push(name);
+            }
+        }
+    }
+    families.sort_by_cached_key(|name| name.to_lowercase());
+    families.dedup();
+    families
+}
+
+/// Is `family` installed? Asked of the same engine that renders: the DWrite
+/// system font collection, exact and case-insensitive, no GDI charset filtering.
+/// Empty names are rejected by the callers; this answers "installed or not".
+pub fn font_family_exists(family: &str) -> bool {
+    let wide = null_terminated(family);
+    let Ok(factory) = dwrite_factory() else {
+        return false;
+    };
+    // SAFETY: shared factory on this thread; the collection outlives the query.
+    let mut collection: Option<IDWriteFontCollection> = None;
+    let _ = unsafe { factory.GetSystemFontCollection(&mut collection, false) };
+    let Some(collection) = collection else {
+        return false;
+    };
+    let mut index = 0;
+    let mut exists = windows_core::BOOL(0);
+    // SAFETY: valid interface and out-parameters.
+    unsafe { collection.FindFamilyName(wide.as_ptr(), &mut index, &mut exists) }.is_ok()
+        && exists.0 != 0
+}
+
 /// Process-wide (per UI thread) factories. Drop every surface before the renderer
 /// is dropped; surfaces keep their own COM references, so order is not unsafe,
 /// only wasteful.
@@ -88,7 +184,9 @@ pub struct Renderer {
     dwrite: IDWriteFactory,
     family: String,
     family_wide: Vec<u16>,
-    /// Bumps when the system font changes so cached layouts are rebuilt.
+    /// `Some` when the user chose a family; overrides the system font.
+    font_override: Option<String>,
+    /// Bumps when the effective font changes so cached layouts are rebuilt.
     font_generation: u64,
     _ui_thread: PhantomData<*const ()>,
 }
@@ -108,16 +206,14 @@ impl Renderer {
         }
         .map_err(native("D2D1CreateFactory"))?;
         // SAFETY: as above.
-        let dwrite: IDWriteFactory =
-            unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, &IDWriteFactory::IID) }
-                .and_then(|factory| factory.cast())
-                .map_err(native("DWriteCreateFactory"))?;
+        let dwrite = dwrite_factory().map_err(native("DWriteCreateFactory"))?;
         let family = system_font_family();
         Ok(Self {
             d2d,
             dwrite,
             family_wide: null_terminated(&family),
             family,
+            font_override: None,
             font_generation: 0,
             _ui_thread: PhantomData,
         })
@@ -125,9 +221,26 @@ impl Renderer {
     pub fn font_family(&self) -> &str {
         &self.family
     }
+    /// Set or clear the user's family override (`None` = system font). Returns
+    /// true if the effective family changed.
+    pub fn set_font_family(&mut self, family: Option<&str>) -> bool {
+        let override_ = family.filter(|f| !f.trim().is_empty()).map(str::to_owned);
+        if override_ == self.font_override {
+            return false;
+        }
+        self.font_override = override_;
+        self.recompute_family()
+    }
     /// Re-read the system font after a settings change. Returns true if it changed.
     pub fn refresh_system_font(&mut self) -> bool {
-        let family = system_font_family();
+        self.recompute_family()
+    }
+    /// The effective family is the user's override when set, else the system's.
+    fn recompute_family(&mut self) -> bool {
+        let family = self
+            .font_override
+            .clone()
+            .unwrap_or_else(system_font_family);
         if family == self.family {
             return false;
         }
@@ -157,10 +270,58 @@ impl Renderer {
         region: PixelSize,
         dpi: u32,
         font_pt: u8,
+        style: TextStyle,
+    ) -> Result<Fit, RenderError> {
+        self.plan_fit_with(
+            &self.family_wide,
+            current,
+            worst_case,
+            region,
+            dpi,
+            font_pt,
+            style,
+        )
+    }
+
+    /// [`Self::plan_fit`] for a family override that is not applied yet
+    /// (`None` = system font): Settings measures its draft with this.
+    #[allow(clippy::too_many_arguments)]
+    pub fn plan_fit_for(
+        &self,
+        family: Option<&str>,
+        current: &ClockText,
+        worst_case: &WorstCase,
+        region: PixelSize,
+        dpi: u32,
+        font_pt: u8,
+        style: TextStyle,
+    ) -> Result<Fit, RenderError> {
+        let family = family.map_or_else(system_font_family, str::to_owned);
+        self.plan_fit_with(
+            &null_terminated(&family),
+            current,
+            worst_case,
+            region,
+            dpi,
+            font_pt,
+            style,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn plan_fit_with(
+        &self,
+        family_wide: &[u16],
+        current: &ClockText,
+        worst_case: &WorstCase,
+        region: PixelSize,
+        dpi: u32,
+        font_pt: u8,
+        style: TextStyle,
     ) -> Result<Fit, RenderError> {
         auto_fit(font_pt, |size| {
             let font_px = font_size_px(size, dpi).ok_or(RenderError::InvalidScale)?;
-            let format = self.text_format(font_px)?;
+            let format = self.text_format_in(family_wide, font_px, style)?;
             let mut measurer = DirectWriteMeasurer {
                 renderer: self,
                 format: &format,
@@ -176,14 +337,35 @@ impl Renderer {
         })
     }
 
-    fn text_format(&self, font_px: f32) -> Result<IDWriteTextFormat, RenderError> {
+    fn text_format(
+        &self,
+        font_px: f32,
+        style: TextStyle,
+    ) -> Result<IDWriteTextFormat, RenderError> {
+        self.text_format_in(&self.family_wide, font_px, style)
+    }
+
+    fn text_format_in(
+        &self,
+        family_wide: &[u16],
+        font_px: f32,
+        style: TextStyle,
+    ) -> Result<IDWriteTextFormat, RenderError> {
         // SAFETY: `family_wide` is NUL-terminated and outlives the call.
         let format = unsafe {
             self.dwrite.CreateTextFormat(
-                self.family_wide.as_ptr(),
+                family_wide.as_ptr(),
                 None,
-                DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL,
+                if style.bold {
+                    DWRITE_FONT_WEIGHT_BOLD
+                } else {
+                    DWRITE_FONT_WEIGHT_NORMAL
+                },
+                if style.italic {
+                    DWRITE_FONT_STYLE_OBLIQUE
+                } else {
+                    DWRITE_FONT_STYLE_NORMAL
+                },
                 DWRITE_FONT_STRETCH_NORMAL,
                 font_px,
                 windows_core::w!("").as_ptr(),
@@ -254,7 +436,19 @@ pub struct PaintRequest<'a> {
     pub worst_case: &'a WorstCase,
     pub dpi: u32,
     pub font_pt: u8,
+    pub style: TextStyle,
+    /// `None` follows the palette's text color.
+    pub font_color: Option<FontColor>,
     pub palette: Palette,
+    /// The taskbar's own 1px top line, reproduced at the overlay's top edge;
+    /// `None` leaves the edge alone.
+    pub edge: Option<Rgb>,
+    /// `(left, width)` of the area the text is fitted and centred in; `None` is
+    /// the whole window. The background always fills the window.
+    pub text_area: Option<(i32, i32)>,
+    /// Client x of a 1px vertical divider marking where the clock ends and the
+    /// covered notification area begins; `None` draws no divider.
+    pub divider_x: Option<i32>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PaintOutcome {
@@ -271,7 +465,12 @@ pub enum PaintOutcome {
 struct PaintKey {
     lines: Vec<String>,
     palette: Palette,
+    edge: Option<Rgb>,
+    divider_x: Option<i32>,
+    text_area: Option<(i32, i32)>,
     font_bits: u32,
+    style: TextStyle,
+    font_color: Option<FontColor>,
     region: PixelSize,
     font_generation: u64,
     device_generation: u64,
@@ -279,6 +478,7 @@ struct PaintKey {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct VerdictKey {
     font_bits: u32,
+    style: TextStyle,
     region: PixelSize,
     padding: i32,
     worst_case: u64,
@@ -290,8 +490,8 @@ struct VerdictKey {
 pub struct ClockSurface {
     hwnd: HWND,
     target: Option<ID2D1HwndRenderTarget>,
-    brush: Option<(Palette, ID2D1SolidColorBrush)>,
-    format: Option<(u32, u64, IDWriteTextFormat)>,
+    brush: Option<(Rgb, ID2D1SolidColorBrush)>,
+    format: Option<(u32, u64, TextStyle, IDWriteTextFormat)>,
     /// Worst-case measurement only changes with font, region or format.
     verdict: Option<(VerdictKey, Fit)>,
     painted: Option<PaintKey>,
@@ -379,16 +579,18 @@ impl ClockSurface {
         &mut self,
         renderer: &Renderer,
         font_px: f32,
+        style: TextStyle,
     ) -> Result<IDWriteTextFormat, RenderError> {
         let bits = font_px.to_bits();
-        if let Some((cached_bits, generation, format)) = &self.format
+        if let Some((cached_bits, generation, cached_style, format)) = &self.format
             && *cached_bits == bits
+            && *cached_style == style
             && *generation == renderer.font_generation
         {
             return Ok(format.clone());
         }
-        let format = renderer.text_format(font_px)?;
-        self.format = Some((bits, renderer.font_generation, format.clone()));
+        let format = renderer.text_format(font_px, style)?;
+        self.format = Some((bits, renderer.font_generation, style, format.clone()));
         Ok(format)
     }
 
@@ -412,11 +614,16 @@ impl ClockSurface {
                 available: region,
             }));
         }
+        let slot = request.text_area.map_or(region, |(_, width)| PixelSize {
+            width: width.clamp(1, region.width),
+            height: region.height,
+        });
         // Cache the fitted size for future date samples so ordinary ticks do
         // not repeatedly search sizes or change the appearance.
         let key = VerdictKey {
             font_bits: font_px.to_bits(),
-            region,
+            style: request.style,
+            region: slot,
             padding,
             worst_case: request.worst_case.fingerprint(),
             font_generation: renderer.font_generation,
@@ -427,9 +634,10 @@ impl ClockSurface {
                 let verdict = renderer.plan_fit(
                     &ClockText { lines: Vec::new() },
                     request.worst_case,
-                    region,
+                    slot,
                     request.dpi,
                     request.font_pt,
+                    request.style,
                 )?;
                 self.verdict = Some((key, verdict));
                 verdict
@@ -442,7 +650,7 @@ impl ClockSurface {
                 return Ok(PaintOutcome::Overflow(overflow));
             }
         };
-        let mut format = self.text_format(renderer, layout.font_px)?;
+        let mut format = self.text_format(renderer, layout.font_px, request.style)?;
         let current = WorstCase::from_lines(Vec::<Vec<String>>::new());
         let mut measurer = DirectWriteMeasurer {
             renderer,
@@ -453,7 +661,7 @@ impl ClockSurface {
                 &mut measurer,
                 request.text,
                 &current,
-                region,
+                slot,
                 padding,
                 layout.font_px
             )?,
@@ -463,9 +671,10 @@ impl ClockSurface {
             match renderer.plan_fit(
                 request.text,
                 request.worst_case,
-                region,
+                slot,
                 request.dpi,
                 request.font_pt,
+                request.style,
             )? {
                 Fit::Fits(fitted) => layout = fitted,
                 Fit::Overflow(overflow) => {
@@ -473,14 +682,19 @@ impl ClockSurface {
                     return Ok(PaintOutcome::Overflow(overflow));
                 }
             }
-            format = self.text_format(renderer, layout.font_px)?;
+            format = self.text_format(renderer, layout.font_px, request.style)?;
         }
         let font_px = layout.font_px;
 
         let paint_key = PaintKey {
             lines: request.text.lines.clone(),
             palette: request.palette,
+            edge: request.edge,
+            divider_x: request.divider_x,
+            text_area: request.text_area,
             font_bits: font_px.to_bits(),
+            style: request.style,
+            font_color: request.font_color,
             region,
             font_generation: renderer.font_generation,
             device_generation: self.device_generation,
@@ -492,7 +706,7 @@ impl ClockSurface {
         // One retry: the first EndDraw may report a lost device.
         for attempt in 0..2 {
             let device_generation = self.device_generation;
-            match self.draw(renderer, &format, request, region, padding) {
+            match self.draw(renderer, &format, request, (region, slot), padding) {
                 Ok(Some(overflow)) => {
                     self.painted = None;
                     return Ok(PaintOutcome::Overflow(overflow));
@@ -524,11 +738,11 @@ impl ClockSurface {
         renderer: &Renderer,
         format: &IDWriteTextFormat,
         request: &PaintRequest<'_>,
-        region: PixelSize,
+        (region, slot): (PixelSize, PixelSize),
         padding: i32,
     ) -> Result<Option<Overflow>, RenderError> {
-        let box_width = (region.width - padding * 2).max(1) as f32;
-        let box_height = region.height as f32;
+        let box_width = (slot.width - padding * 2).max(1) as f32;
+        let box_height = slot.height as f32;
         let text = request.text.lines.join("\n");
         let (layout, metrics) = renderer.metrics(format, &text, box_width, box_height)?;
         // Final guard on the exact layout being drawn: no silent truncation.
@@ -541,31 +755,74 @@ impl ClockSurface {
                         .saturating_add(padding * 2),
                     height: metrics.height.ceil() as i32,
                 },
-                available: region,
+                available: slot,
             }));
         }
         self.ensure_target(renderer, region)?;
         let palette = request.palette;
         let target = self.target.clone().expect("ensured above");
+        // High contrast always wins: the system palette decides text color there.
+        let text_color = match request.font_color {
+            Some(FontColor { r, g, b })
+                if palette.kind != crate::theme::PaletteKind::HighContrast =>
+            {
+                Rgb::new(r, g, b)
+            }
+            _ => palette.foreground,
+        };
         let brush = match &self.brush {
-            Some((cached, brush)) if *cached == palette => brush.clone(),
+            Some((cached, brush)) if *cached == text_color => brush.clone(),
             _ => {
-                let value = color(palette.foreground);
+                let value = color(text_color);
                 // SAFETY: `value` outlives the call.
                 let brush = unsafe { target.CreateSolidColorBrush(&value, None) }
                     .map_err(native("CreateSolidColorBrush"))?;
-                self.brush = Some((palette, brush.clone()));
+                self.brush = Some((text_color, brush.clone()));
                 brush
             }
         };
         let background = color(palette.background);
+        let solid = |rgb: Rgb| {
+            let value = color(rgb);
+            // SAFETY: `value` outlives the call.
+            unsafe { target.CreateSolidColorBrush(&value, None) }
+                .map_err(native("CreateSolidColorBrush"))
+        };
+        // The taskbar's own 1px line, so the overlay joins it instead of cutting it.
+        let edge_brush = request.edge.map(solid).transpose()?;
+        // Where the clock ends and the covered notification area begins: a subtle
+        // step off the background, lighter on dark layouts and darker on light
+        // ones, so it reads as a seam and not a border.
+        let divider = match request.divider_x {
+            Some(x) => Some((x, solid(subtle_divider(palette.background))?)),
+            None => None,
+        };
+        let text_left = request.text_area.map_or(0, |(left, _)| left);
         // SAFETY: draw calls are bracketed on the UI thread that owns the target.
         unsafe {
             target.BeginDraw();
             target.Clear(Some(&background));
+            if let Some(edge_brush) = &edge_brush {
+                let rect = D2D_RECT_F {
+                    left: 0.0,
+                    top: 0.0,
+                    right: region.width as f32,
+                    bottom: 1.0,
+                };
+                target.FillRectangle(core::ptr::from_ref(&rect), edge_brush);
+            }
+            if let Some((divider, divider_brush)) = &divider {
+                let rect = D2D_RECT_F {
+                    left: *divider as f32,
+                    top: 0.0,
+                    right: (*divider + 1) as f32,
+                    bottom: region.height as f32,
+                };
+                target.FillRectangle(core::ptr::from_ref(&rect), divider_brush);
+            }
             target.DrawTextLayout(
                 Vector2 {
-                    x: padding as f32,
+                    x: (text_left + padding) as f32,
                     y: 0.0,
                 },
                 &layout,

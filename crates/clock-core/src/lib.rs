@@ -10,7 +10,10 @@ pub use model::*;
 
 pub mod preferences;
 pub mod template;
-pub use preferences::{Monitors, Preferences, PreferencesError, Theme, ValidatedPreferences};
+pub use preferences::{
+    ClickAction, FontColor, Monitors, Preferences, PreferencesError, TextStyle, Theme,
+    ValidatedPreferences,
+};
 
 pub mod schedule;
 pub mod state;

@@ -28,12 +28,19 @@ manual-edit interface.
 
 Maintained Serde + serde_json provide a compact internal UTF-8 encoding with a
 version envelope. Reads are capped at 64 KiB; typed payload validation rejects
-unknown fields, missing fields, invalid enums, bounds and formats. Version 2
-is the current writer; version 1 remains readable. No legacy import is supported. Version 1 migration copies and flushes the original before atomically
-committing version 2. It retains format, monitors, font, theme and onboarding;
-`update_check_enabled` is false and the update history starts empty. A failed
-preservation or commit leaves the original intact, retains the old clock values
-with checks off, and blocks background writes until recovery in Settings.
+unknown fields, missing fields, invalid enums, bounds and formats. Version 6
+is the current writer; versions 1 through 5 remain readable. Version 3 added
+`bold`, `italic` and `font_color`, version 4 the optional `font_family` override,
+version 5 the optional left-click `click_action` launch path and version 6 the optional
+`cover_notifications` opt-in. The theme
+value `taskbar` means *Match taskbar*. No legacy import is supported.
+
+Opening an older file copies and flushes the original before atomically committing
+version 6. A version 1 file retains format, monitors, font, theme and onboarding;
+`update_check_enabled` is false and the update history starts empty. A version 2
+file also retains its update consent and history. A failed preservation or commit
+leaves the original intact, keeps its values in use and blocks background writes
+until recovery in Settings.
 Unsupported versions (including newer versions) are detected before decoding
 version-specific fields, preserved and blocked from all save/recovery actions.
 
@@ -41,7 +48,7 @@ Damaged/invalid data stays untouched on load and ordinary Apply. Settings must
 present an explicit recovery action calling `recover(draft)`: it validates the
 draft, copies and flushes the original into a uniquely named preservation file,
 then saves. The copies are named `preferences.<pid>.<n>.preserved` and stay in the data
-folder (`%LOCALAPPDATA%\ElevenClock-rs`, beside `preferences.dat`); a v1 to v2 migration
+folder (`%LOCALAPPDATA%\ElevenClock-rs`, beside `preferences.dat`); a version upgrade
 makes one too. At start the primary instance keeps the newest three and removes older
 ones, matching the exact name pattern only. If preservation or save fails,
 the old disk data and active value remain. Recovery state clears only after
@@ -84,7 +91,7 @@ relevant enum/optional-field cases; ordinary same-format UI changes need none.
 
 Version 2 adds the editable `update_check_enabled` flag and private update history:
 `last_update_check` (UTC epoch seconds or none), `last_notified_version` (or none),
-and `backoff_until` (UTC epoch seconds). The `v2-defaults.json` and `v2-custom.json`
+and `backoff_until` (UTC epoch seconds). The `v6-defaults.json` and `v6-custom.json`
 fixtures record the expected migrated values; `v2-updates-enabled.json` records
 opt-in with nonempty attempt, notification and backoff state. The UI thread serializes background
 history commits and Settings Apply through the same session, preserving unsaved
@@ -93,8 +100,8 @@ notification version is saved before the tray call. Failed saves prevent those
 actions. A future attempt time defers checks after clock rollback. Managed mode
 ignores the flag and keeps it intact, including when other Settings are applied.
 
-An older version-1 executable treats version 2 as unsupported and cannot save it;
-returning to this executable retains the version-2 data. A migration must preserve
+An older executable treats version 6 as unsupported and cannot save it;
+returning to this executable retains the version 6 data. A migration must preserve
 its original input before committing and publish active values only after a successful save. Retain
 fixtures for every supported source version and expected target, with tests for
 upgrade, interrupted/failed commit, reopening and rollback expectations. If older

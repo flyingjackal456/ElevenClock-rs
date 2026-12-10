@@ -16,7 +16,7 @@ and Explorer-recovery checks on their own hardware.
 | Area | Result |
 | --- | --- |
 | Settings | Opens from the taskbar and Start; presets, preview, Apply, Cancel, Reset and Exit; invalid stored preferences recovered (7/7); overflow rejected in Settings; 20/20 repeated launch/Settings cycles with flat handle/GDI/USER counts |
-| Clock replacement | Primary taskbar on 26300.9711; split secondary clock (separate bell, no Show Desktop) located and replaced |
+| Clock replacement | Primary taskbar on 26300.9711; split secondary clock located and replaced, with and without a UIA-visible bell (the three-monitor laptop's secondary bar exposes none); three displays overlaid with All displays |
 | Taskbar states | Auto-hide reveal 3/3; full-screen window hide/restore; tray re-layout (do-not-disturb bell) followed within 5 s |
 | Neighbours | Native calendar opens on click; bell and Show Desktop clicks unaffected |
 | Session and time | Lock/unlock; time-zone changes and clock jumps (the clock matched local time to the second afterwards) |
