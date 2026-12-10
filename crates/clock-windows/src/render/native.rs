@@ -13,14 +13,14 @@ use crate::bindings::{
     D2D1_RENDER_TARGET_USAGE_NONE, D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1CreateFactory,
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
     DWRITE_FONT_STYLE_OBLIQUE, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_NORMAL,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_METRICS,
-    DWRITE_WORD_WRAPPING_NO_WRAP, DWriteCreateFactory, DXGI_FORMAT_B8G8R8A8_UNORM, GetClientRect,
-    HWND, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1SolidColorBrush, IDWriteFactory,
-    IDWriteFontCollection, IDWriteTextFormat, NONCLIENTMETRICSW, RECT, SPI_GETNONCLIENTMETRICS,
-    SystemParametersInfoW,
+    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
+    DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
+    DWriteCreateFactory, DXGI_FORMAT_B8G8R8A8_UNORM, GetClientRect, HWND, ID2D1Factory,
+    ID2D1HwndRenderTarget, ID2D1SolidColorBrush, IDWriteFactory, IDWriteFontCollection,
+    IDWriteTextFormat, NONCLIENTMETRICSW, RECT, SPI_GETNONCLIENTMETRICS, SystemParametersInfoW,
 };
 use crate::theme::{Palette, Rgb};
-use clock_core::{ClockText, FontColor, TextStyle};
+use clock_core::{ClockText, FontColor, TextAlignment, TextStyle};
 use std::marker::PhantomData;
 use windows_core::{HRESULT, Interface};
 use windows_numerics::Vector2;
@@ -380,7 +380,11 @@ impl Renderer {
                 .ok()
                 .map_err(native("SetWordWrapping"))?;
             format
-                .SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)
+                .SetTextAlignment(match style.alignment {
+                    TextAlignment::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
+                    TextAlignment::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
+                    TextAlignment::Right => DWRITE_TEXT_ALIGNMENT_TRAILING,
+                })
                 .ok()
                 .map_err(native("SetTextAlignment"))?;
             format

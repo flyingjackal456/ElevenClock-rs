@@ -100,6 +100,8 @@ BEGIN
     LTEXT "Text style:", -1, 4, 142, 62, 10
     AUTOCHECKBOX "&Bold", 1307, 68, 141, 60, 12, WS_TABSTOP
     AUTOCHECKBOX "&Italic", 1308, 132, 141, 60, 12
+    LTEXT "Ali&gnment:", -1, 200, 142, 44, 10
+    COMBOBOX 1319, 246, 140, 74, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT "Text color:", -1, 4, 158, 62, 10
     AUTOCHECKBOX "C&ustom color…", 1309, 68, 157, 96, 12, WS_TABSTOP
     PUSHBUTTON "Ch&oose color…", 1310, 168, 156, 76, 14, WS_TABSTOP

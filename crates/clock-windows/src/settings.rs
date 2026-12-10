@@ -26,7 +26,9 @@ use crate::{
     },
     update_check::{self, CheckResult, Failure, UpdateRuntime, native::Worker},
 };
-use clock_core::{FontColor, Monitors, Theme, format::PRESETS, template::TemplateError};
+use clock_core::{
+    FontColor, Monitors, TextAlignment, Theme, format::PRESETS, template::TemplateError,
+};
 use std::{cell::Cell, cell::RefCell, fmt, time::Instant};
 use windows_core::{PCWSTR, PWSTR, w};
 
@@ -94,6 +96,7 @@ pub const ID_THEME: i32 = 1306;
 const ID_BOLD: i32 = 1307;
 const ID_COVER: i32 = 1317;
 const ID_ITALIC: i32 = 1308;
+const ID_ALIGNMENT: i32 = 1319;
 const ID_CUSTOM_COLOR: i32 = 1309;
 const ID_COLOR_PICK: i32 = 1310;
 const ID_FONT_FAMILY: i32 = 1311;
@@ -902,6 +905,10 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         for label in ["System (follow Windows)", "Light", "Dark", "Match taskbar"] {
             add_string(theme, label);
         }
+        let alignment = control(dialog, PAGE_APPEARANCE, ID_ALIGNMENT);
+        for label in ["Left", "Center", "Right"] {
+            add_string(alignment, label);
+        }
         let font = control(dialog, PAGE_APPEARANCE, ID_FONT);
         send(font, EM_LIMITTEXT as u32, 3, 0);
         let spin = control(dialog, PAGE_APPEARANCE, ID_FONT_SPIN);
@@ -963,6 +970,17 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                 theme,
                 0,
             );
+            let alignment = match draft.text_style.alignment {
+                TextAlignment::Left => 0,
+                TextAlignment::Center => 1,
+                TextAlignment::Right => 2,
+            };
+            send(
+                control(dialog, PAGE_APPEARANCE, ID_ALIGNMENT),
+                CB_SETCURSEL as u32,
+                alignment,
+                0,
+            );
             checked(
                 control(dialog, PAGE_APPEARANCE, ID_BOLD),
                 draft.text_style.bold,
@@ -1006,6 +1024,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
             (PAGE_APPEARANCE, ID_THEME),
             (PAGE_APPEARANCE, ID_BOLD),
             (PAGE_APPEARANCE, ID_ITALIC),
+            (PAGE_APPEARANCE, ID_ALIGNMENT),
             (PAGE_APPEARANCE, ID_CUSTOM_COLOR),
             (PAGE_APPEARANCE, ID_COLOR_PICK),
             (PAGE_INTERACTION, ID_CLICK_CALENDAR),
@@ -1585,6 +1604,20 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                         0,
                     ) == 1;
                     self.controller.set_italic(on);
+                    edited(self, runtime);
+                }
+                (ID_ALIGNMENT, code) if code == CBN_SELCHANGE as u32 => {
+                    let alignment = match send(
+                        control(dialog, PAGE_APPEARANCE, ID_ALIGNMENT),
+                        CB_GETCURSEL as u32,
+                        0,
+                        0,
+                    ) {
+                        0 => TextAlignment::Left,
+                        2 => TextAlignment::Right,
+                        _ => TextAlignment::Center,
+                    };
+                    self.controller.set_alignment(alignment);
                     edited(self, runtime);
                 }
                 (ID_CUSTOM_COLOR, 0) => {

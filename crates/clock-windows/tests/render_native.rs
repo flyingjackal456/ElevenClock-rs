@@ -2,7 +2,7 @@
 //! CI; they do not replace the interactive DPI/theme screenshot matrix.
 #![cfg(windows)]
 
-use clock_core::{ClockText, FontColor, Preferences, TextStyle};
+use clock_core::{ClockText, FontColor, Preferences, TextAlignment, TextStyle};
 use clock_windows::bindings::{
     CheckHandle, CreateWindowExW, DestroyWindow, GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess,
     GetGuiResources, GetProcessHandleCount, HWND, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
@@ -150,6 +150,7 @@ fn style_and_color_changes_force_a_new_frame() {
         style: TextStyle {
             bold: true,
             italic: true,
+            ..TextStyle::default()
         },
         font_color: Some(FontColor::new(255, 0, 0)),
         ..request(&case, 96, 9)
@@ -162,6 +163,31 @@ fn style_and_color_changes_force_a_new_frame() {
         surface.paint(&renderer, &styled).unwrap(),
         PaintOutcome::Unchanged
     );
+}
+#[test]
+fn each_alignment_paints_a_new_frame() {
+    let renderer = Renderer::new().unwrap();
+    let case = case("%H:%M");
+    let (width, height) = region(96);
+    let host = Host::new(width, height);
+    let mut surface = renderer.create_surface(host.0);
+    for alignment in [
+        TextAlignment::Center,
+        TextAlignment::Left,
+        TextAlignment::Right,
+    ] {
+        let aligned = PaintRequest {
+            style: TextStyle {
+                alignment,
+                ..TextStyle::default()
+            },
+            ..request(&case, 96, 9)
+        };
+        assert_eq!(
+            surface.paint(&renderer, &aligned).unwrap(),
+            PaintOutcome::Painted
+        );
+    }
 }
 #[test]
 fn text_is_fitted_to_the_clock_area_inside_a_covering_window() {

@@ -1,7 +1,7 @@
 //! Private per-user persistence. No configuration path or file schema is a user API.
 use clock_core::{
-    ClickAction, FontColor, Monitors, Preferences, PreferencesError, TextStyle, Theme,
-    ValidatedPreferences,
+    ClickAction, FontColor, Monitors, Preferences, PreferencesError, TextAlignment, TextStyle,
+    Theme, ValidatedPreferences,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -12,7 +12,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-const VERSION: u64 = 6;
+const VERSION: u64 = 7;
 const MAX_BYTES: u64 = 64 * 1024;
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -267,6 +267,9 @@ struct Document {
     // action. Optional in every version, so no presence check is needed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     click_action: Option<String>,
+    // Version 7 addition: "left" or "right"; absent means centred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text_alignment: Option<String>,
 }
 /// What `decode` accepts; saving anything else would be rejected on the next load.
 fn valid_update_history(updates: &UpdateHistory) -> bool {
@@ -310,6 +313,12 @@ fn decode(bytes: &[u8]) -> Result<StoredPreferences, StoreError> {
             text_style: TextStyle {
                 bold: doc.bold,
                 italic: doc.italic,
+                alignment: doc
+                    .text_alignment
+                    .as_deref()
+                    .map(TextAlignment::try_from)
+                    .transpose()?
+                    .unwrap_or_default(),
             },
             font_family: doc.font_family,
             click_action: doc
@@ -351,6 +360,11 @@ fn encode(value: &StoredPreferences) -> Result<Vec<u8>, StoreError> {
         updates: Some(value.updates.clone()),
         bold: p.text_style().bold,
         italic: p.text_style().italic,
+        text_alignment: match p.text_style().alignment {
+            TextAlignment::Left => Some("left".into()),
+            TextAlignment::Center => None,
+            TextAlignment::Right => Some("right".into()),
+        },
         font_color: p.font_color().map(|color| [color.r, color.g, color.b]),
         font_family: p.font_family().map(str::to_owned),
         click_action: match p.click_action() {
@@ -614,8 +628,8 @@ mod tests {
         let custom = StoreError::Io(io::Error::new(io::ErrorKind::NotFound, r"C:\Users\x\a"));
         assert_eq!(custom.log_text(), "storage error NotFound");
         assert_eq!(
-            StoreError::UnsupportedVersion(9).log_text(),
-            "saved preferences use unsupported version 9"
+            StoreError::UnsupportedVersion(8).log_text(),
+            "saved preferences use unsupported version 8"
         );
     }
 
@@ -698,7 +712,7 @@ mod tests {
             let encoded: serde_json::Value =
                 serde_json::from_slice(&encode(&stored).unwrap()).unwrap();
             let mut expected = original;
-            expected["version"] = 6.into();
+            expected["version"] = 7.into();
             expected["cover_notifications"] = false.into();
             expected["update_check_enabled"] = false.into();
             expected["updates"] = serde_json::json!({"last_update_check":null,"last_notified_version":null,"backoff_until":0});
@@ -712,11 +726,11 @@ mod tests {
         for (source, target) in [
             (
                 include_bytes!("../tests/fixtures/preferences/v1-defaults.json").as_slice(),
-                include_bytes!("../tests/fixtures/preferences/v6-defaults.json").as_slice(),
+                include_bytes!("../tests/fixtures/preferences/v7-defaults.json").as_slice(),
             ),
             (
                 include_bytes!("../tests/fixtures/preferences/v1-custom.json").as_slice(),
-                include_bytes!("../tests/fixtures/preferences/v6-custom.json").as_slice(),
+                include_bytes!("../tests/fixtures/preferences/v7-custom.json").as_slice(),
             ),
         ] {
             let (_dir, store) = temporary();
@@ -831,7 +845,7 @@ mod tests {
         );
         // Saving a v2 file upgrades it to the current version.
         let mut expected: serde_json::Value = serde_json::from_slice(bytes).unwrap();
-        expected["version"] = 6.into();
+        expected["version"] = 7.into();
         expected["cover_notifications"] = false.into();
         expected["bold"] = false.into();
         expected["italic"] = false.into();
@@ -898,6 +912,40 @@ mod tests {
     }
 
     #[test]
+    fn text_alignment_round_trips_and_centred_is_not_written() {
+        let mut doc: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../tests/fixtures/preferences/v7-defaults.json"
+        ))
+        .unwrap();
+        // A version-6 file has no alignment: centred, and due for an upgrade.
+        doc["version"] = 6.into();
+        let stored = decode(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert!(stored.needs_migration);
+        assert_eq!(
+            stored.preferences.text_style().alignment,
+            TextAlignment::Center
+        );
+        let encoded: serde_json::Value = serde_json::from_slice(&encode(&stored).unwrap()).unwrap();
+        assert!(encoded.get("text_alignment").is_none());
+
+        doc["version"] = 7.into();
+        for (name, alignment) in [
+            ("left", TextAlignment::Left),
+            ("right", TextAlignment::Right),
+        ] {
+            doc["text_alignment"] = name.into();
+            let stored = decode(&serde_json::to_vec(&doc).unwrap()).unwrap();
+            assert_eq!(stored.preferences.text_style().alignment, alignment);
+            let encoded: serde_json::Value =
+                serde_json::from_slice(&encode(&stored).unwrap()).unwrap();
+            assert_eq!(encoded["text_alignment"], serde_json::json!(name));
+        }
+
+        doc["text_alignment"] = "justify".into();
+        assert!(decode(&serde_json::to_vec(&doc).unwrap()).is_err());
+    }
+
+    #[test]
     fn click_action_survives_the_round_trip_and_v4_files_stay_readable() {
         // A version-4 document (no click_action field) decodes as the calendar.
         let v4 = serde_json::json!({
@@ -928,7 +976,7 @@ mod tests {
             ClickAction::Launch("C:\\Tools\\clock.bat".into())
         );
         let again: serde_json::Value = serde_json::from_slice(&encode(&stored).unwrap()).unwrap();
-        assert_eq!(again["version"], serde_json::json!(6));
+        assert_eq!(again["version"], serde_json::json!(7));
         assert_eq!(
             again["click_action"],
             serde_json::json!("C:\\Tools\\clock.bat")
@@ -1017,7 +1065,7 @@ mod tests {
             decode(&serde_json::to_vec(&raw).unwrap()),
             Err(StoreError::InvalidPreferences(PreferencesError::Format(_)))
         ));
-        for version in [0, 7, u64::MAX] {
+        for version in [0, 8, u64::MAX] {
             assert!(
                 matches!(decode(format!("{{\"version\":{version},\"future\":true}}").as_bytes()), Err(StoreError::UnsupportedVersion(v)) if v == version)
             );
@@ -1055,29 +1103,29 @@ mod tests {
     fn unsupported_version_cannot_be_overwritten() {
         let (_dir, mut store) = temporary();
         fs::create_dir_all(store.path.parent().unwrap()).unwrap();
-        let bytes = b"{\"version\":7,\"new_shape\":true}";
+        let bytes = b"{\"version\":8,\"new_shape\":true}";
         fs::write(&store.path, bytes).unwrap();
         assert!(matches!(
             store.save(&StoredPreferences::default()),
-            Err(StoreError::UnsupportedVersion(7))
+            Err(StoreError::UnsupportedVersion(8))
         ));
         assert!(matches!(
             store.preserve_for_recovery(),
-            Err(StoreError::UnsupportedVersion(7))
+            Err(StoreError::UnsupportedVersion(8))
         ));
         let path = store.path.clone();
         let mut session = PreferenceSession::open(store);
         assert!(matches!(
             session.apply(changed()),
-            Err(StoreError::UnsupportedVersion(7))
+            Err(StoreError::UnsupportedVersion(8))
         ));
         assert!(matches!(
             session.recover(changed()),
-            Err(StoreError::UnsupportedVersion(7))
+            Err(StoreError::UnsupportedVersion(8))
         ));
         assert!(matches!(
             session.complete_first_run(),
-            Err(StoreError::UnsupportedVersion(7))
+            Err(StoreError::UnsupportedVersion(8))
         ));
         assert_eq!(fs::read(path).unwrap(), bytes);
     }

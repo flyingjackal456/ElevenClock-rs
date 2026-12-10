@@ -20,7 +20,7 @@ use crate::{
 use clock_core::format::{month_abbreviation, weekday_abbreviation};
 use clock_core::{
     CompiledFormat, FontColor, FormatError, FormatErrorKind, Monitors, Preferences,
-    PreferencesError, TextStyle, Theme, ValidatedPreferences, format::PRESETS,
+    PreferencesError, TextAlignment, TextStyle, Theme, ValidatedPreferences, format::PRESETS,
 };
 use std::ops::Range;
 use time::{Date, Month, OffsetDateTime, UtcOffset};
@@ -286,6 +286,9 @@ impl<S: PreferencesStore> SettingsController<S> {
     }
     pub fn set_italic(&mut self, italic: bool) {
         self.draft.text_style.italic = italic;
+    }
+    pub fn set_alignment(&mut self, alignment: TextAlignment) {
+        self.draft.text_style.alignment = alignment;
     }
     pub fn set_font_color(&mut self, color: Option<FontColor>) {
         self.draft.font_color = color;
@@ -714,6 +717,15 @@ mod tests {
         c.set_cover_notifications(true);
         assert!(c.is_dirty());
         c.set_cover_notifications(false);
+        assert!(!c.is_dirty());
+    }
+
+    #[test]
+    fn alignment_is_a_draft_change_until_it_is_put_back() {
+        let (mut c, _) = fresh();
+        c.set_alignment(TextAlignment::Right);
+        assert!(c.is_dirty());
+        c.set_alignment(TextAlignment::Center);
         assert!(!c.is_dirty());
     }
 

@@ -27,12 +27,21 @@ impl FontColor {
         Self { r, g, b }
     }
 }
-/// Glyph emphasis. Part of measurement: bold text is wider, so the fit check
-/// must see it.
+/// Where each line of text sits within the clock's area.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum TextAlignment {
+    Left,
+    #[default]
+    Center,
+    Right,
+}
+/// How the text is set. Emphasis is part of measurement (bold text is wider, so
+/// the fit check must see it); alignment only moves the lines.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct TextStyle {
     pub bold: bool,
     pub italic: bool,
+    pub alignment: TextAlignment,
 }
 /// What a left click, or a screen-reader Invoke, on an overlay does.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -86,6 +95,7 @@ pub enum PreferencesError {
     Format(FormatError),
     InvalidMonitors(String),
     InvalidTheme(String),
+    InvalidAlignment(String),
     InvalidFontFamily,
     InvalidClickPath,
 }
@@ -96,6 +106,7 @@ impl fmt::Display for PreferencesError {
             Self::Format(e) => write!(f, "Invalid clock format: {e}"),
             Self::InvalidMonitors(_) => f.write_str("Unrecognized display selection."),
             Self::InvalidTheme(_) => f.write_str("Unrecognized theme."),
+            Self::InvalidAlignment(_) => f.write_str("Unrecognized text alignment."),
             Self::InvalidFontFamily => f.write_str("Invalid font family name."),
             Self::InvalidClickPath => f.write_str("Invalid program path."),
         }
@@ -204,6 +215,17 @@ impl TryFrom<&str> for Monitors {
         }
     }
 }
+impl TryFrom<&str> for TextAlignment {
+    type Error = PreferencesError;
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "left" => Ok(Self::Left),
+            "center" => Ok(Self::Center),
+            "right" => Ok(Self::Right),
+            _ => Err(PreferencesError::InvalidAlignment(value.into())),
+        }
+    }
+}
 impl TryFrom<&str> for Theme {
     type Error = PreferencesError;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
@@ -283,6 +305,11 @@ mod tests {
             Err(PreferencesError::InvalidTheme("unknown".into()))
         );
         assert_eq!(Theme::try_from("taskbar"), Ok(Theme::TaskbarMatch));
+        assert_eq!(TextAlignment::try_from("right"), Ok(TextAlignment::Right));
+        assert_eq!(
+            TextAlignment::try_from("justify"),
+            Err(PreferencesError::InvalidAlignment("justify".into()))
+        );
         assert_eq!(
             Monitors::try_from("secondary"),
             Err(PreferencesError::InvalidMonitors("secondary".into()))

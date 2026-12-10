@@ -11,8 +11,8 @@ pub use model::*;
 pub mod preferences;
 pub mod template;
 pub use preferences::{
-    ClickAction, FontColor, Monitors, Preferences, PreferencesError, TextStyle, Theme,
-    ValidatedPreferences,
+    ClickAction, FontColor, Monitors, Preferences, PreferencesError, TextAlignment, TextStyle,
+    Theme, ValidatedPreferences,
 };
 
 pub mod schedule;

@@ -1887,6 +1887,7 @@ fn settings_fit_check_remeasures_when_the_style_changes() {
     let bold = TextStyle {
         bold: true,
         italic: false,
+        ..TextStyle::default()
     };
     // The draft's style reaches the measurement, and the cached verdict only
     // serves identical inputs.
@@ -1900,6 +1901,7 @@ fn settings_fit_check_remeasures_when_the_style_changes() {
         TextStyle {
             bold: false,
             italic: true,
+            ..TextStyle::default()
         },
         None,
         Monitors::All,

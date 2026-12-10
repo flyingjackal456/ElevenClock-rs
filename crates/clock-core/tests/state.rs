@@ -182,6 +182,7 @@ fn style_and_color_only_changes_repaint_the_overlays() {
         text_style: TextStyle {
             bold: true,
             italic: false,
+            ..TextStyle::default()
         },
         ..Preferences::default()
     }
@@ -206,8 +207,16 @@ fn each_font_preference_repaints_on_its_own() {
     let changes = [
         Preferences {
             text_style: TextStyle {
+                alignment: TextAlignment::Right,
+                ..TextStyle::default()
+            },
+            ..base()
+        },
+        Preferences {
+            text_style: TextStyle {
                 bold: true,
                 italic: false,
+                ..TextStyle::default()
             },
             ..base()
         },
@@ -215,6 +224,7 @@ fn each_font_preference_repaints_on_its_own() {
             text_style: TextStyle {
                 bold: false,
                 italic: true,
+                ..TextStyle::default()
             },
             ..base()
         },

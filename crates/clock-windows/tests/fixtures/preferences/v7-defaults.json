@@ -1,10 +1,10 @@
 {
-  "version": 6,
-  "format": "%Y-%m-%d %H:%M:%S",
-  "monitors": "all",
-  "font_size_pt": 24,
-  "theme": "dark",
-  "first_run_completed": true,
+  "version": 7,
+  "format": "%H:%M\n%g%V.%u",
+  "monitors": "primary",
+  "font_size_pt": 9,
+  "theme": "system",
+  "first_run_completed": false,
   "update_check_enabled": false,
   "updates": {
     "last_update_check": null,
