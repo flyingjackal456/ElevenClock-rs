@@ -31,8 +31,7 @@ mod imp {
     use clock_windows::bindings::{
         COINIT_MULTITHREADED, CUIAutomation, CheckHandle, CoInitializeEx, CreateWindowExW,
         DispatchMessageW, FindWindowW, HWND, IUIAutomation, IUIAutomationElement, MSG, PM_REMOVE,
-        PeekMessageW, TranslateMessage, TreeScope_Children, UIA_HWND, WS_EX_TOOLWINDOW, WS_POPUP,
-        WS_VISIBLE,
+        PeekMessageW, TranslateMessage, TreeScope_Children, WS_EX_TOOLWINDOW, WS_POPUP, WS_VISIBLE,
     };
     use clock_windows::taskbar::{
         probe, uia,
@@ -86,7 +85,7 @@ mod imp {
         }
         .ok()
         .expect("fixture window");
-        fs::write(file, (hwnd.0 as usize).to_string()).unwrap();
+        fs::write(file, (hwnd as usize).to_string()).unwrap();
         if mode == "hang" {
             std::thread::sleep(Duration::from_secs(300));
             std::process::exit(0);
@@ -108,7 +107,7 @@ mod imp {
 
     /// Production inventory against one window; prints a JSON summary.
     fn run_inventory(args: &[String]) -> ! {
-        let hwnd = HWND(args[0].parse::<usize>().unwrap() as *mut _);
+        let hwnd = args[0].parse::<usize>().unwrap() as *mut _;
         let inventory = uia::inventory(hwnd);
         let summary = json!({
             "elements": inventory.elements.len(),
@@ -153,7 +152,7 @@ mod imp {
             // SAFETY: class-name lookup of a top-level window.
             unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.valid()
         } else {
-            spec.parse::<usize>().ok().map(|v| HWND(v as *mut _))
+            spec.parse::<usize>().ok().map(|v| v as *mut _)
         }
     }
 
@@ -200,7 +199,7 @@ mod imp {
                     clock_windows::bindings::CoCreateInstance(
                         &CUIAutomation,
                         None,
-                        clock_windows::bindings::CLSCTX_INPROC_SERVER,
+                        clock_windows::bindings::CLSCTX_INPROC_SERVER as u32,
                     )
                 });
             }
@@ -212,7 +211,7 @@ mod imp {
             // is individually logged with its HRESULT; nothing is invoked.
             let pass = (|| -> Option<Vec<IUIAutomationElement>> {
                 let root = tracer.op("ElementFromHandle", shell, || unsafe {
-                    a.ElementFromHandle(UIA_HWND(hwnd.0))
+                    a.ElementFromHandle(hwnd.cast())
                 })?;
                 let condition = tracer.op("CreateTrueCondition", shell, || unsafe {
                     a.CreateTrueCondition()

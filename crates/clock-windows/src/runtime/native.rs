@@ -160,7 +160,7 @@ pub struct NativePlatform {
 
 impl NativePlatform {
     fn taskbar_window(&self, key: TaskbarKey) -> Option<HWND> {
-        let hwnd = HWND(self.worker.handle_for(key)? as usize as *mut _);
+        let hwnd = self.worker.handle_for(key)? as usize as *mut _;
         // The handle came from another process' report: revalidate that it is
         // still a taskbar owned by the current shell before every use.
         let mut pid = 0;
@@ -312,7 +312,7 @@ impl Platform for NativePlatform {
                 unsafe { GetWindowThreadProcessId(*hwnd, Some(&mut pid)) };
                 self.shell.is_some_and(|shell| shell.pid == pid)
             })
-            .map(|hwnd| hwnd.0 as usize as u64)
+            .map(|hwnd| hwnd as usize as u64)
             .collect();
         let mut known: Vec<_> = self
             .info
@@ -555,10 +555,10 @@ fn guard(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
             // Windows supplies the structure/payload during this callback only.
             // Bound before copying; only an owned validated template is queued.
             let accepted = unsafe {
-                if lparam.0 == 0 {
+                if lparam == 0 {
                     false
                 } else {
-                    let data = &*(lparam.0 as *const COPYDATASTRUCT);
+                    let data = &*(lparam as *const COPYDATASTRUCT);
                     if data.dwData != crate::instance::TEMPLATE_MESSAGE_TAG
                         || data.lpData.is_null()
                         || data.cbData as usize > clock_core::template::MAX_LINK_BYTES
@@ -583,62 +583,57 @@ fn guard(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
                                 // A synchronous sent message does not itself make
                                 // GetMessage return. Wake the ordinary pump even
                                 // if the earlier focus signal was already consumed.
-                                let _ = PostMessageW(
-                                    Some(hwnd),
-                                    WM_SHOW_SETTINGS,
-                                    WPARAM(0),
-                                    LPARAM(0),
-                                );
+                                let _ = PostMessageW(Some(hwnd), WM_SHOW_SETTINGS, 0, 0);
                                 true
                             })
                     }
                 }
             };
-            LRESULT(isize::from(accepted))
+            isize::from(accepted)
         }
         m if m == WM_TIMER as u32 => {
             // One-shot semantics on top of the periodic USER timer.
             // SAFETY: kills this window's own timer.
             unsafe {
-                let _ = KillTimer(Some(hwnd), wparam.0);
+                let _ = KillTimer(Some(hwnd), wparam);
             }
-            match wparam.0 {
+            match wparam {
                 TIMER_UPDATE => UPDATE_TIMER.set(true),
                 TIMER_CLOCK => CLOCK_TIMER.set(true),
                 TIMER_POLL => POLL_TIMER.set(true),
                 _ => {}
             }
-            LRESULT(0)
+            0
         }
         WM_DISCOVERY => {
             DISCOVERY_READY.set(true);
-            LRESULT(0)
+            0
         }
         WM_SHOW_SETTINGS => {
             SHOW_SETTINGS.set(true);
-            LRESULT(0)
+            0
         }
-        WM_WAKE | WM_INTERACTION => LRESULT(0),
+        WM_WAKE | WM_INTERACTION => 0,
         // Notification-area icon (version 4 callback): mouse selection, keyboard
         // selection and the context-menu key all queue the same fixed menu.
         WM_TRAYICON => {
-            if crate::tray::notification_clicked(lparam.0) {
+            if crate::tray::notification_clicked(lparam) {
                 UPDATE_CLICK.set(true);
             }
-            if let Some(menu) = interaction_for_message(wparam.0, lparam.0) {
+            if let Some(menu) = interaction_for_message(wparam, lparam) {
                 interaction::post_interaction(menu);
             }
-            LRESULT(0)
+            0
         }
-        m if m == WM_QUERYENDSESSION as u32 => LRESULT(1),
+        m if m == WM_QUERYENDSESSION as u32 => 1,
         // A polite external close (taskkill without /f) is an Exit request.
         m if m == WM_CLOSE as u32 => {
             request_exit();
-            LRESULT(0)
+            0
         }
         _ => {
             if events::handle_window_message(message, wparam, lparam) {
-                LRESULT(0)
+                0
             } else {
                 // SAFETY: default handling for our own window.
                 unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
@@ -654,7 +649,7 @@ unsafe extern "system" fn host_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     // Never unwind through the system's frames: a panic becomes a clean shutdown.
-    ui_guard::run(LRESULT(0), || guard(hwnd, message, wparam, lparam))
+    ui_guard::run(0, || guard(hwnd, message, wparam, lparam))
 }
 
 struct HostWindow {
@@ -675,7 +670,7 @@ impl HostWindow {
                 lpszClassName: windows_core::PCWSTR(class_name.as_ptr()),
                 ..Default::default()
             };
-            if RegisterClassW(&class).0 == 0 {
+            if RegisterClassW(&class) == 0 {
                 return Err(windows_core::Error::from_thread());
             }
             let hwnd = CreateWindowExW(
@@ -730,8 +725,8 @@ fn tray_icon() -> HICON {
             .valid()
         });
         match loaded {
-            Some(handle) => HICON(handle.0),
-            None => LoadIconW(None, IDI_APPLICATION),
+            Some(handle) => handle.cast(),
+            None => LoadIconW(None, windows_core::PCWSTR(IDI_APPLICATION.0.cast())),
         }
     }
 }
@@ -755,7 +750,7 @@ pub fn run<S: PreferencesStore>(
     let renderer = Renderer::new().map_err(|e| start_error(render_error(e)))?;
     let class = OverlayClass::register().map_err(start_error)?;
     let notifications = Notifications::install(host.hwnd).map_err(start_error)?;
-    let target = host.hwnd.0 as usize;
+    let target = host.hwnd as usize;
     let factory = same_executable().map_err(|e| start_error(e.into()))?;
     let worker = DiscoveryWorker::spawn(
         factory,
@@ -765,12 +760,7 @@ pub fn run<S: PreferencesStore>(
             // documented thread-safe way to wake a UI thread; failure only delays
             // delivery until the next poll.
             unsafe {
-                let _ = PostMessageW(
-                    Some(HWND(target as *mut _)),
-                    WM_DISCOVERY,
-                    WPARAM(0),
-                    LPARAM(0),
-                );
+                let _ = PostMessageW(Some(target as *mut _), WM_DISCOVERY, 0, 0);
             }
         }),
     )

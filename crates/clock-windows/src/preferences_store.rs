@@ -330,8 +330,20 @@ pub fn local_app_data() -> io::Result<PathBuf> {
     };
     // SAFETY: API allocates a NUL-terminated path. Copy it before freeing with
     // CoTaskMemFree on every path; no native pointer escapes this function.
-    let folder = unsafe { SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_DEFAULT, None) }
-        .map_err(io::Error::other)?;
+    let mut folder = windows_core::PWSTR::null();
+    let status = unsafe {
+        SHGetKnownFolderPath(
+            &FOLDERID_LocalAppData,
+            KF_FLAG_DEFAULT as u32,
+            None,
+            &mut folder,
+        )
+    };
+    if let Err(error) = status.ok() {
+        // The buffer is freed whether or not the call succeeded.
+        unsafe { CoTaskMemFree(folder.0.cast()) };
+        return Err(io::Error::other(error));
+    }
     let wide = unsafe { folder.as_wide() };
     use std::os::windows::ffi::OsStringExt;
     let path = PathBuf::from(std::ffi::OsString::from_wide(wide));

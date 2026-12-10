@@ -7,7 +7,7 @@ use super::{
     padding_px, plan_fit,
 };
 use crate::bindings::{
-    D2D_COLOR_F, D2D_SIZE_U, D2D1_ALPHA_MODE_IGNORE, D2D1_DRAW_TEXT_OPTIONS_NONE,
+    D2D_SIZE_U, D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_DRAW_TEXT_OPTIONS_NONE,
     D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_PIXEL_FORMAT,
     D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
     D2D1_RENDER_TARGET_USAGE_NONE, D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1CreateFactory,
@@ -21,7 +21,7 @@ use crate::bindings::{
 use crate::theme::{Palette, Rgb};
 use clock_core::ClockText;
 use std::marker::PhantomData;
-use windows_core::{HRESULT, PCWSTR};
+use windows_core::{HRESULT, Interface};
 use windows_numerics::Vector2;
 
 /// `D2DERR_RECREATE_TARGET`: the render target's device was lost or the
@@ -37,8 +37,8 @@ fn native(operation: &'static str) -> impl FnOnce(windows_core::Error) -> Render
         code: error.code().0,
     }
 }
-fn color(rgb: Rgb) -> D2D_COLOR_F {
-    D2D_COLOR_F {
+fn color(rgb: Rgb) -> D2D1_COLOR_F {
+    D2D1_COLOR_F {
         r: f32::from(rgb.r) / 255.0,
         g: f32::from(rgb.g) / 255.0,
         b: f32::from(rgb.b) / 255.0,
@@ -95,12 +95,23 @@ pub struct Renderer {
 impl Renderer {
     pub fn new() -> Result<Self, RenderError> {
         // SAFETY: plain factory creation on the calling thread.
-        let d2d: ID2D1Factory =
-            unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None) }
-                .map_err(native("D2D1CreateFactory"))?;
+        let d2d: ID2D1Factory = unsafe {
+            let mut factory = std::ptr::null_mut();
+            D2D1CreateFactory(
+                D2D1_FACTORY_TYPE_SINGLE_THREADED,
+                &ID2D1Factory::IID,
+                None,
+                &mut factory,
+            )
+            .ok()
+            .map(|()| ID2D1Factory::from_raw(factory))
+        }
+        .map_err(native("D2D1CreateFactory"))?;
         // SAFETY: as above.
-        let dwrite: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }
-            .map_err(native("DWriteCreateFactory"))?;
+        let dwrite: IDWriteFactory =
+            unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, &IDWriteFactory::IID) }
+                .and_then(|factory| factory.cast())
+                .map_err(native("DWriteCreateFactory"))?;
         let family = system_font_family();
         Ok(Self {
             d2d,
@@ -169,13 +180,13 @@ impl Renderer {
         // SAFETY: `family_wide` is NUL-terminated and outlives the call.
         let format = unsafe {
             self.dwrite.CreateTextFormat(
-                PCWSTR(self.family_wide.as_ptr()),
+                self.family_wide.as_ptr(),
                 None,
                 DWRITE_FONT_WEIGHT_NORMAL,
                 DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL,
                 font_px,
-                PCWSTR(windows_core::w!("").as_ptr()),
+                windows_core::w!("").as_ptr(),
             )
         }
         .map_err(native("CreateTextFormat"))?;
@@ -206,8 +217,11 @@ impl Renderer {
     ) -> Result<(crate::bindings::IDWriteTextLayout, DWRITE_TEXT_METRICS), RenderError> {
         let units = wide(text);
         // SAFETY: valid factory/format; `units` outlives the call.
-        let layout = unsafe { self.dwrite.CreateTextLayout(&units, format, width, height) }
-            .map_err(native("CreateTextLayout"))?;
+        let layout = unsafe {
+            self.dwrite
+                .CreateTextLayout(units.as_ptr(), units.len() as u32, format, width, height)
+        }
+        .map_err(native("CreateTextLayout"))?;
         let mut metrics = DWRITE_TEXT_METRICS::default();
         // SAFETY: `metrics` is writable.
         unsafe { layout.GetMetrics(&mut metrics) }

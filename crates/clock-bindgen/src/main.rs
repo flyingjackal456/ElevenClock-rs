@@ -12,7 +12,8 @@ fn main() {
     windows_bindgen::bindgen([
         "--out",
         out.to_str().expect("UTF-8 path"),
-        "--flat",
+        // COM implementation traits and inherited method forwarders.
+        "--full",
         "--filter-file",
         filter.to_str().expect("UTF-8 path"),
     ]);

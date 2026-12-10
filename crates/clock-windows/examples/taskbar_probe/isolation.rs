@@ -19,7 +19,6 @@ pub struct HelperJob(clock_windows::bindings::HANDLE);
 #[cfg(windows)]
 impl HelperJob {
     pub fn attach(child: &Child) -> windows_core::Result<Self> {
-        use clock_windows::bindings::HANDLE;
         use clock_windows::bindings::*;
         use std::os::windows::io::AsRawHandle;
         // SAFETY: unnamed, non-inherited owned job; correctly sized structure.
@@ -33,11 +32,11 @@ impl HelperJob {
             SetInformationJobObject(
                 job.0,
                 JobObjectExtendedLimitInformation,
-                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                (&mut limits as *mut JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
                 std::mem::size_of_val(&limits) as u32,
             )
             .ok()?;
-            AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())).ok()?;
+            AssignProcessToJobObject(job.0, child.as_raw_handle()).ok()?;
             Ok(job)
         }
     }

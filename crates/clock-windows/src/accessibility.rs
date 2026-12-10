@@ -56,14 +56,14 @@ impl Shared {
     }
 }
 
-// The 0.100 VARIANT is a plain union with no constructors or Drop. A returned
+// The bound VARIANT is a plain union with no constructors or Drop. A returned
 // VARIANT is an out parameter, so the caller (UIA) owns and frees any BSTR in it.
-fn scalar_variant(vt: VARENUM, fill: impl FnOnce(&mut VARIANT_0_0_0)) -> VARIANT {
+fn scalar_variant(vt: VARENUM, fill: impl FnOnce(&mut tagVARIANT_0_0_0)) -> VARIANT {
     let mut variant = VARIANT::default();
     // SAFETY: a zeroed VARIANT is VT_EMPTY; this sets the tag and its matching field.
     unsafe {
         let inner = &mut variant.Anonymous.Anonymous;
-        inner.vt = VARTYPE(vt as u16);
+        inner.vt = vt as u16;
         fill(&mut inner.Anonymous);
     }
     variant
@@ -109,7 +109,7 @@ impl IRawElementProviderSimple_Impl for ClockProvider_Impl {
             UIA_AutomationIdPropertyId => text_variant(AUTOMATION_ID),
             UIA_HelpTextPropertyId => text_variant(HELP_TEXT),
             UIA_ControlTypePropertyId => scalar_variant(VT_I4, |value| {
-                value.lVal = UIA_ButtonControlTypeId.0;
+                value.lVal = UIA_ButtonControlTypeId;
             }),
             UIA_IsControlElementPropertyId
             | UIA_IsContentElementPropertyId
@@ -127,20 +127,22 @@ impl IRawElementProviderSimple_Impl for ClockProvider_Impl {
         self.shared.ensure_alive()?;
         // SAFETY: plain query on a window id this provider was created for; a
         // destroyed window returns an error.
-        unsafe { UiaHostProviderFromHwnd(HWND(self.shared.window as usize as *mut _)) }
+        unsafe { UiaHostProviderFromHwnd(self.shared.window as usize as *mut _) }
     }
 }
 
 #[allow(non_snake_case)]
 impl IInvokeProvider_Impl for ClockProvider_Impl {
-    fn Invoke(&self) -> Result<()> {
-        self.shared.ensure_alive()?;
+    fn Invoke(&self) -> windows_core::HRESULT {
+        if let Err(error) = self.shared.ensure_alive() {
+            return error.into();
+        }
         // Not on the UI thread: queue and return. The loop performs the single
         // calendar action, exactly as for a mouse click.
         post_interaction(Interaction::Activate {
             window: self.shared.window,
         });
-        Ok(())
+        windows_core::HRESULT(0)
     }
 }
 
@@ -152,7 +154,7 @@ pub struct ClockAccessible {
 impl ClockAccessible {
     pub fn new(window: HWND) -> Self {
         let shared = Arc::new(Shared {
-            window: window.0 as usize as u64,
+            window: window as usize as u64,
             name: Mutex::new(String::new()),
             alive: AtomicBool::new(true),
         });
@@ -205,7 +207,7 @@ pub fn return_object(
 
 /// `WM_GETOBJECT` object id for the window's root element.
 pub fn is_root_object(lparam: LPARAM) -> bool {
-    lparam.0 as i32 == UiaRootObjectId
+    lparam as i32 == UiaRootObjectId
 }
 
 #[cfg(test)]
@@ -215,7 +217,7 @@ mod tests {
     use windows_core::Interface;
 
     fn provider(window: usize) -> ClockAccessible {
-        ClockAccessible::new(HWND(window as *mut _))
+        ClockAccessible::new(window as *mut _)
     }
     fn property(provider: &IRawElementProviderSimple, id: PROPERTYID) -> Result<VARIANT> {
         // SAFETY: calls an in-process COM object on its own thread.
@@ -226,10 +228,10 @@ mod tests {
         // SAFETY: reads the tag, then the field that tag selects.
         unsafe {
             let inner = &value.Anonymous.Anonymous;
-            let vt = VARENUM::from(inner.vt.0);
+            let vt = VARENUM::from(inner.vt);
             let payload = match vt {
                 VT_I4 => inner.Anonymous.lVal,
-                VT_BOOL => i32::from(inner.Anonymous.boolVal.0),
+                VT_BOOL => i32::from(inner.Anonymous.boolVal),
                 _ => 0,
             };
             (vt, payload)
@@ -248,13 +250,13 @@ mod tests {
         );
         assert_eq!(accessible.shared.name(), "12:34, 14/10/2026");
         let control_type = property(&element, UIA_ControlTypePropertyId).unwrap();
-        assert_eq!(scalar(&control_type), (VT_I4, UIA_ButtonControlTypeId.0));
+        assert_eq!(scalar(&control_type), (VT_I4, UIA_ButtonControlTypeId));
         for id in [
             UIA_IsKeyboardFocusablePropertyId,
             UIA_HasKeyboardFocusPropertyId,
         ] {
             let value = property(&element, id).unwrap();
-            assert_eq!(scalar(&value), (VT_BOOL, i32::from(VARIANT_FALSE.0)));
+            assert_eq!(scalar(&value), (VT_BOOL, i32::from(VARIANT_FALSE)));
         }
         // A new minute replaces the name; no event machinery exists to flood a reader.
         accessible.set_text(&["12:35".to_string()]);

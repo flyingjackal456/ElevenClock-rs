@@ -20,7 +20,7 @@ static QUEUE: Mutex<Option<InteractionQueue>> = Mutex::new(None);
 static HOST: AtomicIsize = AtomicIsize::new(0);
 
 pub fn set_host(host: HWND) {
-    HOST.store(host.0 as isize, Ordering::Release);
+    HOST.store(host as isize, Ordering::Release);
 }
 pub fn clear_host() {
     HOST.store(0, Ordering::Release);
@@ -41,12 +41,7 @@ pub(crate) fn post_interaction(interaction: Interaction) {
         // already gone) only means nobody is left to act, and the next message wakes
         // the loop anyway.
         unsafe {
-            let _ = PostMessageW(
-                Some(HWND(host as *mut _)),
-                WM_INTERACTION,
-                WPARAM(0),
-                LPARAM(0),
-            );
+            let _ = PostMessageW(Some(host as *mut _), WM_INTERACTION, 0, 0);
         }
     }
 }
@@ -99,7 +94,13 @@ pub(crate) fn send_win_n() -> CalendarOutcome {
     }
     let batch = WIN_N.map(input);
     // SAFETY: the slice and element size describe live, initialized INPUT values.
-    let inserted = unsafe { SendInput(&batch, std::mem::size_of::<INPUT>() as i32) } as usize;
+    let inserted = unsafe {
+        SendInput(
+            batch.len() as u32,
+            batch.as_ptr().cast_mut(),
+            std::mem::size_of::<INPUT>() as i32,
+        )
+    } as usize;
     if inserted == batch.len() {
         return CalendarOutcome::Sent;
     }
@@ -108,7 +109,11 @@ pub(crate) fn send_win_n() -> CalendarOutcome {
     if !cleanup.is_empty() {
         // SAFETY: as above. Releases only keys whose injected key-down was accepted.
         unsafe {
-            SendInput(&cleanup, std::mem::size_of::<INPUT>() as i32);
+            SendInput(
+                cleanup.len() as u32,
+                cleanup.as_ptr().cast_mut(),
+                std::mem::size_of::<INPUT>() as i32,
+            );
         }
     }
     CalendarOutcome::Failed(format!(
@@ -163,7 +168,7 @@ pub(crate) fn show_menu(
             None,
         );
         // Documented follow-up that lets the previous foreground window recover.
-        let _ = PostMessageW(Some(host), WM_NULL as u32, WPARAM(0), LPARAM(0));
+        let _ = PostMessageW(Some(host), WM_NULL as u32, 0, 0);
         let _ = DestroyMenu(menu);
         MenuCommand::from_id(chosen.0 as u32)
     }

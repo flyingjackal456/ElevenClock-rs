@@ -205,7 +205,7 @@ mod native {
                 Some(&mut size),
             )
         };
-        (status.0 == 0 && size == 4).then_some(data)
+        (status == 0 && size == 4).then_some(data)
     }
 
     /// Cheap enough for notification handlers; never call from a paint loop.
@@ -247,13 +247,12 @@ mod native {
         match message as i32 {
             WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => true,
             WM_SETTINGCHANGE => {
-                if lparam.0 == 0 {
+                if lparam == 0 {
                     return true;
                 }
                 // SAFETY: for WM_SETTINGCHANGE a nonzero LPARAM is a NUL-terminated
                 // string valid for the duration of the message.
-                let text =
-                    unsafe { PCWSTR(lparam.0 as *const u16).to_string() }.unwrap_or_default();
+                let text = unsafe { PCWSTR(lparam as *const u16).to_string() }.unwrap_or_default();
                 text == "ImmersiveColorSet" || text == "WindowsThemeElement"
             }
             _ => false,

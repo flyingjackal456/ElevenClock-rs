@@ -70,7 +70,7 @@ unsafe extern "system" fn taskbars(hwnd: HWND, param: LPARAM) -> BOOL {
         "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
     ) {
         // SAFETY: EnumWindows synchronously invokes us with this live Vec.
-        unsafe { &mut *(param.0 as *mut Vec<HWND>) }.push(hwnd);
+        unsafe { &mut *(param as *mut Vec<HWND>) }.push(hwnd);
     }
     BOOL(1)
 }
@@ -82,11 +82,7 @@ pub(crate) fn taskbar_handles() -> windows_core::Result<Vec<HWND>> {
     // Direct lookup supplements EnumWindows, which can omit modern shell roots
     // in hosted Windows 11/emulation environments. Neither path guesses bounds.
     unsafe {
-        EnumWindows(
-            Some(taskbars),
-            LPARAM((&mut handles as *mut Vec<HWND>) as isize),
-        )
-        .ok()?;
+        EnumWindows(Some(taskbars), (&mut handles as *mut Vec<HWND>) as isize).ok()?;
         for name in [w!("Shell_TrayWnd"), w!("Shell_SecondaryTrayWnd")] {
             let mut after = None;
             for count in 0..=128 {
@@ -108,13 +104,13 @@ pub(crate) fn taskbar_handles() -> windows_core::Result<Vec<HWND>> {
     }
     // HWNDs are internal only; ordinal IDs remain generation-scoped. Changes
     // in unrelated window z-order must not invalidate an otherwise stable set.
-    handles.sort_by_key(|hwnd| hwnd.0 as usize);
+    handles.sort_by_key(|hwnd| *hwnd as usize);
     Ok(handles)
 }
 
 unsafe extern "system" fn children(hwnd: HWND, param: LPARAM) -> BOOL {
     // SAFETY: EnumChildWindows synchronously invokes us with this live Vec.
-    let records = unsafe { &mut *(param.0 as *mut Vec<NativeChild>) };
+    let records = unsafe { &mut *(param as *mut Vec<NativeChild>) };
     // Bound the inventory; saturation means exclusions cannot be proven.
     if records.len() >= 2048 {
         return BOOL(0);
@@ -272,7 +268,7 @@ pub fn collect_with(
             let _ = EnumChildWindows(
                 Some(hwnd),
                 Some(children),
-                LPARAM((&mut native_children as *mut Vec<NativeChild>) as isize),
+                (&mut native_children as *mut Vec<NativeChild>) as isize,
             );
         }
         let uia = if with_uia {
@@ -287,7 +283,7 @@ pub fn collect_with(
             ));
         }
         observations.push(TaskbarObservation {
-            hwnd: hwnd.0 as usize,
+            hwnd: hwnd as usize,
             snapshot: TaskbarSnapshot {
                 key: TaskbarKey {
                     generation,

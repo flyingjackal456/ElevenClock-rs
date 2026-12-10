@@ -67,12 +67,12 @@ impl Tray {
             // After an Explorer restart the old entry is gone and ADD succeeds. If
             // it still exists (a repeated restore request), ADD fails and MODIFY
             // refreshes it instead of stacking a second icon.
-            let added = Shell_NotifyIconW(NIM_ADD as u32, &data).as_bool()
-                || Shell_NotifyIconW(NIM_MODIFY as u32, &data).as_bool();
+            let added = Shell_NotifyIconW(NIM_ADD as u32, &mut data).as_bool()
+                || Shell_NotifyIconW(NIM_MODIFY as u32, &mut data).as_bool();
             if added {
                 // Version 4 delivers keyboard selection and the anchor point.
                 data.Anonymous.uVersion = NOTIFYICON_VERSION_4 as u32;
-                let _ = Shell_NotifyIconW(NIM_SETVERSION as u32, &data);
+                let _ = Shell_NotifyIconW(NIM_SETVERSION as u32, &mut data);
             }
             self.registered = added;
         }
@@ -103,7 +103,7 @@ impl Tray {
         // SAFETY: initialized structure and bounded NUL-terminated inline buffers;
         // this call runs on the tray's owning UI thread.
         unsafe {
-            let _ = Shell_NotifyIconW(NIM_MODIFY as u32, &data);
+            let _ = Shell_NotifyIconW(NIM_MODIFY as u32, &mut data);
         }
     }
     pub fn open_update(&self) {
@@ -131,16 +131,16 @@ impl Tray {
     pub fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
         if self.registered {
-            let data = self.data();
+            let mut data = self.data();
             // SAFETY: as above.
-            self.registered = unsafe { Shell_NotifyIconW(NIM_MODIFY as u32, &data) }.as_bool();
+            self.registered = unsafe { Shell_NotifyIconW(NIM_MODIFY as u32, &mut data) }.as_bool();
         }
     }
 }
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        let data = NOTIFYICONDATAW {
+        let mut data = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: self.host,
             uID: ICON_ID,
@@ -148,7 +148,7 @@ impl Drop for Tray {
         };
         // SAFETY: deleting this icon by (window, id); a missing icon is harmless.
         unsafe {
-            let _ = Shell_NotifyIconW(NIM_DELETE as u32, &data);
+            let _ = Shell_NotifyIconW(NIM_DELETE as u32, &mut data);
         }
     }
 }

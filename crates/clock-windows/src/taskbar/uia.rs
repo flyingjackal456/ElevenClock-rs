@@ -110,10 +110,10 @@ pub fn inventory(hwnd: HWND) -> Inventory {
     let result = unsafe {
         (|| -> windows_core::Result<()> {
             let automation: IUIAutomation = timed(&mut report, "CoCreateInstance", || {
-                CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
+                CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER as u32)
             })?;
             let root = timed(&mut report, "ElementFromHandle", || {
-                automation.ElementFromHandle(UIA_HWND(hwnd.0))
+                automation.ElementFromHandle(hwnd.cast())
             })?;
             let walker = timed(&mut report, "RawViewWalker", || automation.RawViewWalker())?;
             let mut stack = vec![(root, None, 0usize)];
@@ -139,8 +139,7 @@ pub fn inventory(hwnd: HWND) -> Inventory {
                 .to_string();
                 let control_type = timed(&mut report, "CurrentControlType", || {
                     node.CurrentControlType()
-                })?
-                .0;
+                })?;
                 let process_id =
                     timed(&mut report, "CurrentProcessId", || node.CurrentProcessId())?;
                 let offscreen = timed(&mut report, "CurrentIsOffscreen", || {

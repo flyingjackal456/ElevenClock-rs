@@ -87,7 +87,7 @@ unsafe extern "system" fn callback(
 struct Handle(HINTERNET);
 impl Handle {
     fn new(handle: HINTERNET) -> Result<Self, Failure> {
-        if handle.0.is_null() {
+        if handle.is_null() {
             Err(Failure::Network)
         } else {
             Ok(Self(handle))
@@ -130,7 +130,7 @@ impl Worker {
                 // SAFETY: a numeric thread id, no window handle or borrowed state.
                 // The UI owns its message queue; a late wake contains no result pointer.
                 unsafe {
-                    let _ = PostThreadMessageW(thread, wake, WPARAM(0), LPARAM(0));
+                    let _ = PostThreadMessageW(thread, wake, 0, 0);
                 }
             })
             .ok()?;
@@ -237,12 +237,7 @@ fn request_to(
         if !WinHttpSetTimeouts(session.0, 10000, 10000, 10000, 10000).as_bool() {
             return Err(Failure::Network);
         }
-        let connection = Handle::new(WinHttpConnect(
-            session.0,
-            target.host,
-            INTERNET_PORT(target.port),
-            0,
-        ))?;
+        let connection = Handle::new(WinHttpConnect(session.0, target.host, target.port, 0))?;
         let request = Handle::new(WinHttpOpenRequest(
             connection.0,
             w!("GET"),
@@ -296,13 +291,13 @@ fn request_to(
         if Instant::now() >= deadline {
             return Err(Failure::Timeout);
         }
-        if !WinHttpSendRequest(request.0, None, None, 0, 0, value).as_bool() {
+        if !WinHttpSendRequest(request.0, None, 0, None, 0, 0, value).as_bool() {
             return Err(Failure::Network);
         }
         if !matches!(wait(&events, deadline)?, Completion::Sent) {
             return Err(Failure::Network);
         }
-        if !WinHttpReceiveResponse(request.0, std::ptr::null()).as_bool() {
+        if !WinHttpReceiveResponse(request.0, std::ptr::null_mut()).as_bool() {
             return Err(Failure::Network);
         }
         if !matches!(wait(&events, deadline)?, Completion::Headers) {

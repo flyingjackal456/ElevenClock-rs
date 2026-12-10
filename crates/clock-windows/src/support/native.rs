@@ -127,7 +127,7 @@ fn registry_text(name: PCWSTR) -> Option<String> {
             Some(&mut bytes),
         )
     };
-    if status.0 != 0 {
+    if status != 0 {
         return None;
     }
     let length = (bytes as usize / size_of::<u16>()).min(buffer.len());
@@ -151,7 +151,7 @@ fn registry_number(name: PCWSTR) -> Option<u32> {
             Some(&mut bytes),
         )
     };
-    (status.0 == 0).then_some(value)
+    (status == 0).then_some(value)
 }
 
 /// `10.0.26200.1234 (25H2)`: Windows 10 and 11 both report 10.0; the build number

@@ -10,8 +10,8 @@ use crate::{
 };
 use clock_windows::{
     bindings::{
-        ACCESS_MASK, AllowSetForegroundWindow, ERROR_FILE_NOT_FOUND, HKEY, HKEY_CURRENT_USER,
-        KEY_QUERY_VALUE, MB_ICONERROR, MB_OK, MessageBoxW, RegCloseKey, RegOpenKeyExW,
+        AllowSetForegroundWindow, ERROR_FILE_NOT_FOUND, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
+        MB_ICONERROR, MB_OK, MessageBoxW, RegCloseKey, RegOpenKeyExW,
     },
     instance::{self, Acquired},
     logging::{self, RotatingLog},
@@ -76,17 +76,17 @@ impl Host for NativeHost {
                 HKEY_CURRENT_USER,
                 PCWSTR(self.installer_entry.as_ptr()),
                 None,
-                ACCESS_MASK(KEY_QUERY_VALUE as u32),
+                KEY_QUERY_VALUE as u32,
                 &mut key,
             )
         };
         // Only a missing key means "not installed". A key that is there but cannot
         // be opened counts as installed, so the launcher refuses rather than deploy
         // into the installer's folder.
-        if status.0 == ERROR_FILE_NOT_FOUND {
+        if status == ERROR_FILE_NOT_FOUND {
             return false;
         }
-        if status.0 != 0 {
+        if status != 0 {
             return true;
         }
         // SAFETY: `key` was opened above and is not used afterwards.
@@ -309,12 +309,12 @@ mod tests {
                     None,
                     PCWSTR::null(),
                     0,
-                    ACCESS_MASK(KEY_SET_VALUE as u32),
+                    KEY_SET_VALUE as u32,
                     None,
                     &mut key,
                     None,
                 );
-                assert_eq!(status.0, 0);
+                assert_eq!(status, 0);
                 let _ = RegCloseKey(key);
             }
         }
@@ -333,14 +333,21 @@ mod tests {
                     None,
                     PCWSTR::null(),
                     0,
-                    ACCESS_MASK(KEY_SET_VALUE as u32),
+                    KEY_SET_VALUE as u32,
                     None,
                     &mut key,
                     None,
                 );
-                assert_eq!(status.0, 0);
-                let status = RegSetValueExW(key, PCWSTR(name.as_ptr()), None, REG_SZ, Some(&bytes));
-                assert_eq!(status.0, 0);
+                assert_eq!(status, 0);
+                let status = RegSetValueExW(
+                    key,
+                    PCWSTR(name.as_ptr()),
+                    None,
+                    REG_SZ,
+                    Some(bytes.as_ptr()),
+                    bytes.len() as u32,
+                );
+                assert_eq!(status, 0);
                 let _ = RegCloseKey(key);
             }
         }

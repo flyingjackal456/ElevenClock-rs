@@ -177,7 +177,7 @@ fn queue(event: UiEvent) {
     if let Some(dialog) = open_dialog() {
         // SAFETY: posting is thread-safe; a full queue only delays servicing to the
         // next message.
-        let _ = unsafe { PostMessageW(Some(dialog), WM_WAKE_SERVICE, WPARAM(0), LPARAM(0)) };
+        let _ = unsafe { PostMessageW(Some(dialog), WM_WAKE_SERVICE, 0, 0) };
     }
 }
 fn take_events() -> Vec<UiEvent> {
@@ -191,7 +191,7 @@ fn quietly<R>(f: impl FnOnce() -> R) -> R {
 }
 fn open_dialog() -> Option<HWND> {
     let hwnd = OPEN.get();
-    (hwnd != 0).then_some(HWND(hwnd as *mut _))
+    (hwnd != 0).then_some(hwnd as *mut _)
 }
 
 // ---- control helpers (every handle is looked up fresh; none is stored) ----
@@ -210,7 +210,7 @@ fn control(dialog: HWND, page_id: i32, id: i32) -> HWND {
 fn send(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> isize {
     // SAFETY: documented control messages with plain-integer or live-pointer
     // arguments; a null or stale handle only fails the call.
-    unsafe { SendMessageW(hwnd, message, WPARAM(wparam), LPARAM(lparam)) }.0
+    unsafe { SendMessageW(hwnd, message, wparam, lparam) }
 }
 fn get_text(hwnd: HWND) -> String {
     // SAFETY: the buffer is sized from the reported length plus the terminator.
@@ -246,12 +246,7 @@ fn enable(dialog: HWND, hwnd: HWND, enabled: bool) {
     // control cannot keep the keyboard, so focus moves on first.
     unsafe {
         if !enabled && GetFocus() == hwnd {
-            send(
-                dialog,
-                WM_NEXTDLGCTL as u32,
-                item(dialog, IDOK).0 as usize,
-                1,
-            );
+            send(dialog, WM_NEXTDLGCTL as u32, item(dialog, IDOK) as usize, 1);
         }
         let _ = crate::bindings::EnableWindow(hwnd, enabled);
     }
@@ -329,8 +324,8 @@ fn layout_pages(dialog: HWND) {
 fn queue_command(wparam: WPARAM) {
     if !QUIET.get() {
         queue(UiEvent::Command {
-            id: (wparam.0 & 0xffff) as i32,
-            code: ((wparam.0 >> 16) & 0xffff) as u32,
+            id: (wparam & 0xffff) as i32,
+            code: ((wparam >> 16) & 0xffff) as u32,
         });
     }
 }
@@ -350,11 +345,11 @@ unsafe extern "system" fn dialog_proc(
 fn dialog_proc_body(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> isize {
     match message as i32 {
         WM_INITDIALOG => {
-            OPEN.set(hwnd.0 as isize);
+            OPEN.set(hwnd as isize);
             // SAFETY: shared icons returned by LoadIconW must NOT be destroyed.
             unsafe {
                 for size in [ICON_BIG, ICON_SMALL] {
-                    SendMessageW(hwnd, WM_SETICON as u32, WPARAM(size as usize), lparam);
+                    SendMessageW(hwnd, WM_SETICON as u32, size as usize, lparam);
                 }
             }
             // The Windows 11 Mica material behind the title bar, like other modern
@@ -379,7 +374,7 @@ fn dialog_proc_body(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) ->
         }
         WM_NOTIFY => {
             // SAFETY: for WM_NOTIFY lparam points to the sender's NMHDR.
-            let header = unsafe { (lparam.0 as *const NMHDR).as_ref() };
+            let header = unsafe { (lparam as *const NMHDR).as_ref() };
             if let Some(header) = header
                 && header.idFrom == ID_TAB as usize
                 && header.code == TCN_SELCHANGE
@@ -400,7 +395,7 @@ fn dialog_proc_body(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) ->
             1
         }
         WM_NCDESTROY => {
-            if OPEN.get() == hwnd.0 as isize {
+            if OPEN.get() == hwnd as isize {
                 OPEN.set(0);
             }
             take_events();
@@ -488,7 +483,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
             }
             Ok(Self {
                 module,
-                icon: icon.0 as isize,
+                icon: icon as isize,
                 controller: SettingsController::new(session),
                 status: String::new(),
                 updates: UpdateRuntime::default(),
@@ -545,7 +540,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                 PCWSTR(DIALOG as *const u16),
                 None,
                 Some(dialog_proc),
-                LPARAM(self.icon),
+                self.icon,
             )
         }
         .ok()?;
@@ -793,7 +788,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                         SW_SHOW,
                     )
                 };
-                self.status = if opened.0 as isize > 32 {
+                self.status = if opened as isize > 32 {
                     "Opened the website template editor."
                 } else {
                     "Could not open the website editor."
@@ -830,7 +825,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                     PCWSTR(id as usize as *const u16),
                     Some(dialog),
                     Some(page_proc),
-                    LPARAM(0),
+                    0,
                 )
             }
             .ok()?;
@@ -882,7 +877,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         let font = control(dialog, PAGE_APPEARANCE, ID_FONT);
         send(font, EM_LIMITTEXT as u32, 3, 0);
         let spin = control(dialog, PAGE_APPEARANCE, ID_FONT_SPIN);
-        send(spin, UDM_SETBUDDY as u32, font.0 as usize, 0);
+        send(spin, UDM_SETBUDDY as u32, font as usize, 0);
         // The arrows are a separate accessible object; give them a name of their own.
         set_text(spin, "Change maximum font size");
         send(
@@ -1427,7 +1422,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                     };
                     // ShellExecute returns a value greater than 32 on success,
                     // not an owned instance handle or a GetLastError result.
-                    self.status = if result.0 as isize <= 32 {
+                    self.status = if result as isize <= 32 {
                         "Could not open the release page. Try again or visit GitHub Releases in your browser.".into()
                     } else {
                         "Opened GitHub Releases in your default browser.".into()
@@ -1629,7 +1624,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
             // Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+PageUp/PageDown switch pages, as in
             // property sheets. A multi-line edit would otherwise swallow them.
             if ours && message.message == WM_KEYDOWN as u32 && GetKeyState(VK_CONTROL) < 0 {
-                let key = message.wParam.0;
+                let key = message.wParam;
                 let step = if key == VK_TAB as usize {
                     Some(if GetKeyState(VK_SHIFT) < 0 {
                         PAGES.len() - 1

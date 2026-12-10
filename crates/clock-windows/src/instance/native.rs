@@ -2,8 +2,8 @@ use super::{HOST_CLASS, InstanceNames, WM_SHOW_SETTINGS};
 use crate::bindings::{
     AllowSetForegroundWindow, CheckHandle, CloseHandle, ConvertSidToStringSidW, CreateMutexW,
     ERROR_ALREADY_EXISTS, FindWindowW, GetCurrentProcess, GetLastError, GetTokenInformation,
-    GetWindowThreadProcessId, HANDLE, LPARAM, LocalFree, OpenProcessToken, PostMessageW,
-    TOKEN_QUERY, TOKEN_USER, TokenUser, WPARAM,
+    GetWindowThreadProcessId, HANDLE, LocalFree, OpenProcessToken, PostMessageW, TOKEN_QUERY,
+    TOKEN_USER, TokenUser,
 };
 use std::time::{Duration, Instant};
 use windows_core::{HSTRING, PWSTR, Result};
@@ -61,7 +61,7 @@ pub(crate) fn current_user_sid() -> Result<String> {
             let sid = text
                 .to_string()
                 .map_err(|_| windows_core::Error::from_thread());
-            let _ = LocalFree(HANDLE(text.0.cast()));
+            let _ = LocalFree(text.0.cast());
             sid
         })();
         let _ = CloseHandle(token);
@@ -96,7 +96,7 @@ pub fn signal_existing(names: &InstanceNames, wait: Duration) -> bool {
         return false;
     };
     // SAFETY: fixed pointer-free request to the located user/session host.
-    unsafe { PostMessageW(Some(host), WM_SHOW_SETTINGS, WPARAM(0), LPARAM(0)).as_bool() }
+    unsafe { PostMessageW(Some(host), WM_SHOW_SETTINGS, 0, 0).as_bool() }
 }
 
 fn find_existing(names: &InstanceNames, wait: Duration) -> Option<crate::bindings::HWND> {
@@ -146,13 +146,12 @@ pub fn signal_template(
         crate::bindings::SendMessageTimeoutW(
             host,
             crate::bindings::WM_COPYDATA as u32,
-            WPARAM(0),
-            LPARAM((&data as *const crate::bindings::COPYDATASTRUCT) as isize),
+            0,
+            (&data as *const crate::bindings::COPYDATASTRUCT) as isize,
             crate::bindings::SMTO_ABORTIFHUNG as u32,
             1000,
             Some(&mut result),
-        )
-        .0 != 0
+        ) != 0
             && result == 1
     }
 }

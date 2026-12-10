@@ -93,7 +93,6 @@ pub struct HelperJob(crate::bindings::HANDLE);
 #[cfg(windows)]
 impl HelperJob {
     pub fn attach(child: &Child) -> windows_core::Result<Self> {
-        use crate::bindings::HANDLE;
         use crate::bindings::*;
         use std::os::windows::io::AsRawHandle;
         // SAFETY: unnamed, non-inherited owned job and a correctly sized limits
@@ -107,11 +106,11 @@ impl HelperJob {
             SetInformationJobObject(
                 job.0,
                 JobObjectExtendedLimitInformation,
-                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                (&mut limits as *mut JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
                 std::mem::size_of_val(&limits) as u32,
             )
             .ok()?;
-            AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())).ok()?;
+            AssignProcessToJobObject(job.0, child.as_raw_handle()).ok()?;
             Ok(job)
         }
     }

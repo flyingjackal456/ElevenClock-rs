@@ -42,11 +42,11 @@ mod native {
                 Some(&mut bytes),
             )
         };
-        if status.0 == ERROR_FILE_NOT_FOUND || status.0 == ERROR_PATH_NOT_FOUND {
+        if status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND {
             return Ok(None);
         }
-        if status.0 != 0 {
-            return Err(io::Error::from_raw_os_error(status.0));
+        if status != 0 {
+            return Err(io::Error::from_raw_os_error(status));
         }
         if kind != REG_SZ || !bytes.is_multiple_of(2) {
             return Err(io::Error::other("unrecognized handler"));
@@ -67,29 +67,37 @@ mod native {
                 None,
                 PCWSTR::null(),
                 0,
-                ACCESS_MASK(KEY_SET_VALUE as u32),
+                KEY_SET_VALUE as u32,
                 None,
                 &mut key,
                 None,
             )
         };
-        if status.0 != 0 {
-            return Err(io::Error::from_raw_os_error(status.0));
+        if status != 0 {
+            return Err(io::Error::from_raw_os_error(status));
         }
         let bytes: Vec<u8> = text
             .encode_utf16()
             .chain(Some(0))
             .flat_map(u16::to_le_bytes)
             .collect();
-        let status =
-            unsafe { RegSetValueExW(key, &HSTRING::from(name), None, REG_SZ, Some(&bytes)) };
+        let status = unsafe {
+            RegSetValueExW(
+                key,
+                &HSTRING::from(name),
+                None,
+                REG_SZ,
+                Some(bytes.as_ptr()),
+                bytes.len() as u32,
+            )
+        };
         unsafe {
             let _ = RegCloseKey(key);
         }
-        if status.0 == 0 {
+        if status == 0 {
             Ok(())
         } else {
-            Err(io::Error::from_raw_os_error(status.0))
+            Err(io::Error::from_raw_os_error(status))
         }
     }
     fn set(root: &str, exe: &Path, enabled: bool) -> io::Result<()> {
@@ -142,24 +150,24 @@ mod native {
                 HKEY_CURRENT_USER,
                 &HSTRING::from(root),
                 None,
-                ACCESS_MASK(KEY_SET_VALUE as u32),
+                KEY_SET_VALUE as u32,
                 &mut key,
             )
         };
-        if status.0 == ERROR_FILE_NOT_FOUND || status.0 == ERROR_PATH_NOT_FOUND {
+        if status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND {
             return Ok(());
         }
-        if status.0 != 0 {
-            return Err(io::Error::from_raw_os_error(status.0));
+        if status != 0 {
+            return Err(io::Error::from_raw_os_error(status));
         }
         let status = unsafe { RegDeleteValueW(key, &HSTRING::from(name)) };
         unsafe {
             let _ = RegCloseKey(key);
         }
-        if status.0 == 0 || status.0 == ERROR_FILE_NOT_FOUND {
+        if status == 0 || status == ERROR_FILE_NOT_FOUND {
             Ok(())
         } else {
-            Err(io::Error::from_raw_os_error(status.0))
+            Err(io::Error::from_raw_os_error(status))
         }
     }
     pub fn set_enabled(exe: &Path, enabled: bool) -> io::Result<()> {
@@ -220,7 +228,7 @@ mod native {
                 assert_eq!(read_value(&root, name).unwrap().as_deref(), Some(value));
                 // SAFETY: this test owns the isolated scratch key.
                 assert_eq!(
-                    unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(&root)) }.0,
+                    unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(&root)) },
                     0
                 );
             }
@@ -258,7 +266,7 @@ mod native {
             );
             // SAFETY: remove only this test's isolated scratch tree.
             assert_eq!(
-                unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(&root)) }.0,
+                unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(&root)) },
                 0
             );
         }

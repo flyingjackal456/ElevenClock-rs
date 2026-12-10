@@ -73,9 +73,11 @@ original notices, not missing-notice exemptions. The checker uses no network.
 Run `python3 scripts/test-rust-license-check.py` for its positive and rejection
 regressions; the dependency CI job runs them before the inventory.
 
-`windows-bindgen`, `windows-core` and `windows-numerics` are on the 0.100 line. The
-bindings are generated against `windows-core`, so the three must stay on matching
-versions and Dependabot updates them as one group. A version bump regenerates the
+`windows-bindgen`, `windows-core` and `windows-numerics` come from the windows-rs
+repository. The bindings are generated against `windows-core`, so the three must stay
+compatible and Renovate updates them as one group. Their version numbers can differ:
+take the pairing from the `windows-bindgen` readme (0.102 goes with `windows-core`
+0.101). A version bump regenerates the
 bindings (`cargo run -p clock-bindgen --locked`) in the same PR; CI fails when the checked-in
 file differs from a fresh generation.
 

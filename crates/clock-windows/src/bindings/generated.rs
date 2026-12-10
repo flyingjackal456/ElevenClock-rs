@@ -1,19 +1,19 @@
 #[inline]
-pub unsafe fn AllowSetForegroundWindow(dwprocessid: u32) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn AllowSetForegroundWindow(dwprocessid : u32) -> windows_core::BOOL);
+pub unsafe fn AllowSetForegroundWindow(dwprocessid: DWORD) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn AllowSetForegroundWindow(dwprocessid : DWORD) -> windows_core::BOOL);
     unsafe { AllowSetForegroundWindow(dwprocessid) }
 }
 #[inline]
 pub unsafe fn AppendMenuW<P3>(
     hmenu: HMENU,
-    uflags: u32,
-    uidnewitem: usize,
+    uflags: UINT,
+    uidnewitem: UINT_PTR,
     lpnewitem: P3,
 ) -> windows_core::BOOL
 where
     P3: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("user32.dll" "system" fn AppendMenuW(hmenu : HMENU, uflags : u32, uidnewitem : usize, lpnewitem : windows_core::PCWSTR) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn AppendMenuW(hmenu : HMENU, uflags : UINT, uidnewitem : UINT_PTR, lpnewitem : windows_core::PCWSTR) -> windows_core::BOOL);
     unsafe { AppendMenuW(hmenu, uflags, uidnewitem, lpnewitem.param().abi()) }
 }
 #[inline]
@@ -40,24 +40,21 @@ pub unsafe fn CloseHandle(hobject: HANDLE) -> windows_core::BOOL {
     unsafe { CloseHandle(hobject) }
 }
 #[inline]
-pub unsafe fn CoCreateGuid() -> windows_core::Result<windows_core::GUID> {
+pub unsafe fn CoCreateGuid(pguid: *mut windows_core::GUID) -> windows_core::HRESULT {
     windows_core::link!("ole32.dll" "system" fn CoCreateGuid(pguid : *mut windows_core::GUID) -> windows_core::HRESULT);
-    unsafe {
-        let mut result__ = core::mem::zeroed();
-        CoCreateGuid(&mut result__).map(|| result__)
-    }
+    unsafe { CoCreateGuid(pguid as _) }
 }
 #[inline]
 pub unsafe fn CoCreateInstance<P1, T>(
-    rclsid: *const windows_core::GUID,
+    rclsid: *const IID,
     punkouter: P1,
-    dwclscontext: u32,
+    dwclscontext: DWORD,
 ) -> windows_core::Result<T>
 where
-    P1: windows_core::Param<windows_core::IUnknown>,
+    P1: windows_core::Param<LPUNKNOWN>,
     T: windows_core::Interface,
 {
-    windows_core::link!("ole32.dll" "system" fn CoCreateInstance(rclsid : *const windows_core::GUID, punkouter : *mut core::ffi::c_void, dwclscontext : u32, riid : *const windows_core::GUID, ppv : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
+    windows_core::link!("ole32.dll" "system" fn CoCreateInstance(rclsid : *const IID, punkouter : *mut core::ffi::c_void, dwclscontext : DWORD, riid : *const IID, ppv : *mut LPVOID) -> windows_core::HRESULT);
     let mut result__ = core::ptr::null_mut();
     unsafe {
         CoCreateInstance(
@@ -67,20 +64,17 @@ where
             &T::IID,
             &mut result__,
         )
-        .and_then(|| windows_core::imp::Type::from_abi(result__))
+        .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
-pub unsafe fn CoInitializeEx(
-    pvreserved: Option<*const core::ffi::c_void>,
-    dwcoinit: u32,
-) -> windows_core::HRESULT {
-    windows_core::link!("ole32.dll" "system" fn CoInitializeEx(pvreserved : *const core::ffi::c_void, dwcoinit : u32) -> windows_core::HRESULT);
+pub unsafe fn CoInitializeEx(pvreserved: Option<LPVOID>, dwcoinit: DWORD) -> windows_core::HRESULT {
+    windows_core::link!("ole32.dll" "system" fn CoInitializeEx(pvreserved : LPVOID, dwcoinit : DWORD) -> windows_core::HRESULT);
     unsafe { CoInitializeEx(pvreserved.unwrap_or(core::mem::zeroed()) as _, dwcoinit) }
 }
 #[inline]
-pub unsafe fn CoTaskMemFree(pv: *mut core::ffi::c_void) {
-    windows_core::link!("ole32.dll" "system" fn CoTaskMemFree(pv : *mut core::ffi::c_void));
+pub unsafe fn CoTaskMemFree(pv: LPVOID) {
+    windows_core::link!("ole32.dll" "system" fn CoTaskMemFree(pv : LPVOID));
     unsafe { CoTaskMemFree(pv as _) }
 }
 #[inline]
@@ -128,13 +122,13 @@ where
 }
 #[inline]
 pub unsafe fn CreateJobObjectW<P1>(
-    lpjobattributes: Option<*const SECURITY_ATTRIBUTES>,
+    lpjobattributes: Option<LPSECURITY_ATTRIBUTES>,
     lpname: P1,
 ) -> HANDLE
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("kernel32.dll" "system" fn CreateJobObjectW(lpjobattributes : *const SECURITY_ATTRIBUTES, lpname : windows_core::PCWSTR) -> HANDLE);
+    windows_core::link!("kernel32.dll" "system" fn CreateJobObjectW(lpjobattributes : LPSECURITY_ATTRIBUTES, lpname : windows_core::PCWSTR) -> HANDLE);
     unsafe {
         CreateJobObjectW(
             lpjobattributes.unwrap_or(core::mem::zeroed()) as _,
@@ -144,14 +138,14 @@ where
 }
 #[inline]
 pub unsafe fn CreateMutexW<P2>(
-    lpmutexattributes: Option<*const SECURITY_ATTRIBUTES>,
+    lpmutexattributes: Option<LPSECURITY_ATTRIBUTES>,
     binitialowner: bool,
     lpname: P2,
 ) -> HANDLE
 where
     P2: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("kernel32.dll" "system" fn CreateMutexW(lpmutexattributes : *const SECURITY_ATTRIBUTES, binitialowner : windows_core::BOOL, lpname : windows_core::PCWSTR) -> HANDLE);
+    windows_core::link!("kernel32.dll" "system" fn CreateMutexW(lpmutexattributes : LPSECURITY_ATTRIBUTES, binitialowner : windows_core::BOOL, lpname : windows_core::PCWSTR) -> HANDLE);
     unsafe {
         CreateMutexW(
             lpmutexattributes.unwrap_or(core::mem::zeroed()) as _,
@@ -166,16 +160,16 @@ pub unsafe fn CreatePopupMenu() -> HMENU {
     unsafe { CreatePopupMenu() }
 }
 #[inline]
-pub unsafe fn CreateToolhelp32Snapshot(dwflags: u32, th32processid: u32) -> HANDLE {
-    windows_core::link!("kernel32.dll" "system" fn CreateToolhelp32Snapshot(dwflags : u32, th32processid : u32) -> HANDLE);
+pub unsafe fn CreateToolhelp32Snapshot(dwflags: DWORD, th32processid: DWORD) -> HANDLE {
+    windows_core::link!("kernel32.dll" "system" fn CreateToolhelp32Snapshot(dwflags : DWORD, th32processid : DWORD) -> HANDLE);
     unsafe { CreateToolhelp32Snapshot(dwflags, th32processid) }
 }
 #[inline]
 pub unsafe fn CreateWindowExW<P1, P2>(
-    dwexstyle: u32,
+    dwexstyle: DWORD,
     lpclassname: P1,
     lpwindowname: P2,
-    dwstyle: u32,
+    dwstyle: DWORD,
     x: i32,
     y: i32,
     nwidth: i32,
@@ -183,13 +177,13 @@ pub unsafe fn CreateWindowExW<P1, P2>(
     hwndparent: Option<HWND>,
     hmenu: Option<HMENU>,
     hinstance: Option<HINSTANCE>,
-    lpparam: Option<*const core::ffi::c_void>,
+    lpparam: Option<LPVOID>,
 ) -> HWND
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
     P2: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("user32.dll" "system" fn CreateWindowExW(dwexstyle : u32, lpclassname : windows_core::PCWSTR, lpwindowname : windows_core::PCWSTR, dwstyle : u32, x : i32, y : i32, nwidth : i32, nheight : i32, hwndparent : HWND, hmenu : HMENU, hinstance : HINSTANCE, lpparam : *const core::ffi::c_void) -> HWND);
+    windows_core::link!("user32.dll" "system" fn CreateWindowExW(dwexstyle : DWORD, lpclassname : windows_core::PCWSTR, lpwindowname : windows_core::PCWSTR, dwstyle : DWORD, x : i32, y : i32, nwidth : i32, nheight : i32, hwndparent : HWND, hmenu : HMENU, hinstance : HINSTANCE, lpparam : LPVOID) -> HWND);
     unsafe {
         CreateWindowExW(
             dwexstyle,
@@ -208,40 +202,37 @@ where
     }
 }
 #[inline]
-pub unsafe fn D2D1CreateFactory<T>(
+pub unsafe fn D2D1CreateFactory(
     factorytype: D2D1_FACTORY_TYPE,
+    riid: *const IID,
     pfactoryoptions: Option<*const D2D1_FACTORY_OPTIONS>,
-) -> windows_core::Result<T>
-where
-    T: windows_core::Interface,
-{
-    windows_core::link!("d2d1.dll" "system" fn D2D1CreateFactory(factorytype : D2D1_FACTORY_TYPE, riid : *const windows_core::GUID, pfactoryoptions : *const D2D1_FACTORY_OPTIONS, ppifactory : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
-    let mut result__ = core::ptr::null_mut();
+    ppifactory: *mut *mut core::ffi::c_void,
+) -> windows_core::HRESULT {
+    windows_core::link!("d2d1.dll" "system" fn D2D1CreateFactory(factorytype : D2D1_FACTORY_TYPE, riid : *const IID, pfactoryoptions : *const D2D1_FACTORY_OPTIONS, ppifactory : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
     unsafe {
         D2D1CreateFactory(
             factorytype,
-            &T::IID,
+            riid,
             pfactoryoptions.unwrap_or(core::mem::zeroed()) as _,
-            &mut result__,
+            ppifactory as _,
         )
-        .and_then(|| windows_core::imp::Type::from_abi(result__))
     }
 }
 #[inline]
-pub unsafe fn DWriteCreateFactory<T>(factorytype: DWRITE_FACTORY_TYPE) -> windows_core::Result<T>
-where
-    T: windows_core::Interface,
-{
-    windows_core::link!("dwrite.dll" "system" fn DWriteCreateFactory(factorytype : DWRITE_FACTORY_TYPE, iid : *const windows_core::GUID, factory : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
-    let mut result__ = core::ptr::null_mut();
+pub unsafe fn DWriteCreateFactory(
+    factorytype: DWRITE_FACTORY_TYPE,
+    iid: *const IID,
+) -> windows_core::Result<windows_core::IUnknown> {
+    windows_core::link!("dwrite.dll" "system" fn DWriteCreateFactory(factorytype : DWRITE_FACTORY_TYPE, iid : *const IID, factory : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
     unsafe {
-        DWriteCreateFactory(factorytype, &T::IID, &mut result__)
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+        let mut result__ = core::mem::zeroed();
+        DWriteCreateFactory(factorytype, iid, &mut result__)
+            .and_then(|| windows_core::imp::from_abi(result__))
     }
 }
 #[inline]
-pub unsafe fn DefWindowProcW(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    windows_core::link!("user32.dll" "system" fn DefWindowProcW(hwnd : HWND, msg : u32, wparam : WPARAM, lparam : LPARAM) -> LRESULT);
+pub unsafe fn DefWindowProcW(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    windows_core::link!("user32.dll" "system" fn DefWindowProcW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM) -> LRESULT);
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 #[inline]
@@ -257,15 +248,15 @@ pub unsafe fn DestroyWindow(hwnd: HWND) -> windows_core::BOOL {
 #[inline]
 pub unsafe fn DeviceIoControl(
     hdevice: HANDLE,
-    dwiocontrolcode: u32,
-    lpinbuffer: Option<*const core::ffi::c_void>,
-    ninbuffersize: u32,
-    lpoutbuffer: Option<*mut core::ffi::c_void>,
-    noutbuffersize: u32,
-    lpbytesreturned: Option<*mut u32>,
-    lpoverlapped: Option<*mut OVERLAPPED>,
+    dwiocontrolcode: DWORD,
+    lpinbuffer: Option<LPVOID>,
+    ninbuffersize: DWORD,
+    lpoutbuffer: Option<LPVOID>,
+    noutbuffersize: DWORD,
+    lpbytesreturned: Option<LPDWORD>,
+    lpoverlapped: Option<LPOVERLAPPED>,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn DeviceIoControl(hdevice : HANDLE, dwiocontrolcode : u32, lpinbuffer : *const core::ffi::c_void, ninbuffersize : u32, lpoutbuffer : *mut core::ffi::c_void, noutbuffersize : u32, lpbytesreturned : *mut u32, lpoverlapped : *mut OVERLAPPED) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn DeviceIoControl(hdevice : HANDLE, dwiocontrolcode : DWORD, lpinbuffer : LPVOID, ninbuffersize : DWORD, lpoutbuffer : LPVOID, noutbuffersize : DWORD, lpbytesreturned : LPDWORD, lpoverlapped : LPOVERLAPPED) -> windows_core::BOOL);
     unsafe {
         DeviceIoControl(
             hdevice,
@@ -287,12 +278,12 @@ pub unsafe fn DispatchMessageW(lpmsg: *const MSG) -> LRESULT {
 #[inline]
 pub unsafe fn DwmSetWindowAttribute(
     hwnd: HWND,
-    dwattribute: u32,
-    pvattribute: *const core::ffi::c_void,
-    cbattribute: u32,
+    dwattribute: DWORD,
+    pvattribute: LPCVOID,
+    cbattribute: DWORD,
 ) -> windows_core::HRESULT {
-    windows_core::link!("dwmapi.dll" "system" fn DwmSetWindowAttribute(hwnd : HWND, dwattribute : u32, pvattribute : *const core::ffi::c_void, cbattribute : u32) -> windows_core::HRESULT);
-    unsafe { DwmSetWindowAttribute(hwnd, dwattribute, pvattribute, cbattribute) }
+    windows_core::link!("dwmapi.dll" "system" fn DwmSetWindowAttribute(hwnd : HWND, dwattribute : DWORD, pvattribute : LPCVOID, cbattribute : DWORD) -> windows_core::HRESULT);
+    unsafe { DwmSetWindowAttribute(hwnd as _, dwattribute, pvattribute, cbattribute) }
 }
 #[inline]
 pub unsafe fn EmptyClipboard() -> windows_core::BOOL {
@@ -327,9 +318,9 @@ pub unsafe fn EnumWindows(lpenumfunc: WNDENUMPROC, lparam: LPARAM) -> windows_co
 #[inline]
 pub unsafe fn FileTimeToSystemTime(
     lpfiletime: *const FILETIME,
-    lpsystemtime: *mut SYSTEMTIME,
+    lpsystemtime: LPSYSTEMTIME,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn FileTimeToSystemTime(lpfiletime : *const FILETIME, lpsystemtime : *mut SYSTEMTIME) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn FileTimeToSystemTime(lpfiletime : *const FILETIME, lpsystemtime : LPSYSTEMTIME) -> windows_core::BOOL);
     unsafe { FileTimeToSystemTime(lpfiletime, lpsystemtime as _) }
 }
 #[inline]
@@ -363,8 +354,8 @@ where
     unsafe { FindWindowW(lpclassname.param().abi(), lpwindowname.param().abi()) }
 }
 #[inline]
-pub unsafe fn GetAsyncKeyState(vkey: i32) -> i16 {
-    windows_core::link!("user32.dll" "system" fn GetAsyncKeyState(vkey : i32) -> i16);
+pub unsafe fn GetAsyncKeyState(vkey: i32) -> SHORT {
+    windows_core::link!("user32.dll" "system" fn GetAsyncKeyState(vkey : i32) -> SHORT);
     unsafe { GetAsyncKeyState(vkey) }
 }
 #[inline]
@@ -378,13 +369,13 @@ pub unsafe fn GetClassNameW(hwnd: HWND, lpclassname: windows_core::PWSTR, nmaxco
     unsafe { GetClassNameW(hwnd, lpclassname, nmaxcount) }
 }
 #[inline]
-pub unsafe fn GetClientRect(hwnd: HWND, lprect: *mut RECT) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn GetClientRect(hwnd : HWND, lprect : *mut RECT) -> windows_core::BOOL);
+pub unsafe fn GetClientRect(hwnd: HWND, lprect: LPRECT) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn GetClientRect(hwnd : HWND, lprect : LPRECT) -> windows_core::BOOL);
     unsafe { GetClientRect(hwnd, lprect as _) }
 }
 #[inline]
-pub unsafe fn GetClipboardData(uformat: u32) -> HANDLE {
-    windows_core::link!("user32.dll" "system" fn GetClipboardData(uformat : u32) -> HANDLE);
+pub unsafe fn GetClipboardData(uformat: UINT) -> HANDLE {
+    windows_core::link!("user32.dll" "system" fn GetClipboardData(uformat : UINT) -> HANDLE);
     unsafe { GetClipboardData(uformat) }
 }
 #[inline]
@@ -393,18 +384,18 @@ pub unsafe fn GetCurrentProcess() -> HANDLE {
     unsafe { GetCurrentProcess() }
 }
 #[inline]
-pub unsafe fn GetCurrentProcessId() -> u32 {
-    windows_core::link!("kernel32.dll" "system" fn GetCurrentProcessId() -> u32);
+pub unsafe fn GetCurrentProcessId() -> DWORD {
+    windows_core::link!("kernel32.dll" "system" fn GetCurrentProcessId() -> DWORD);
     unsafe { GetCurrentProcessId() }
 }
 #[inline]
-pub unsafe fn GetCurrentThreadId() -> u32 {
-    windows_core::link!("kernel32.dll" "system" fn GetCurrentThreadId() -> u32);
+pub unsafe fn GetCurrentThreadId() -> DWORD {
+    windows_core::link!("kernel32.dll" "system" fn GetCurrentThreadId() -> DWORD);
     unsafe { GetCurrentThreadId() }
 }
 #[inline]
-pub unsafe fn GetCursorPos(lppoint: *mut POINT) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn GetCursorPos(lppoint : *mut POINT) -> windows_core::BOOL);
+pub unsafe fn GetCursorPos(lppoint: LPPOINT) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn GetCursorPos(lppoint : LPPOINT) -> windows_core::BOOL);
     unsafe { GetCursorPos(lppoint as _) }
 }
 #[inline]
@@ -413,21 +404,21 @@ pub unsafe fn GetDlgItem(hdlg: Option<HWND>, niddlgitem: i32) -> HWND {
     unsafe { GetDlgItem(hdlg.unwrap_or(core::mem::zeroed()) as _, niddlgitem) }
 }
 #[inline]
-pub unsafe fn GetDpiForWindow(hwnd: HWND) -> u32 {
-    windows_core::link!("user32.dll" "system" fn GetDpiForWindow(hwnd : HWND) -> u32);
+pub unsafe fn GetDpiForWindow(hwnd: HWND) -> UINT {
+    windows_core::link!("user32.dll" "system" fn GetDpiForWindow(hwnd : HWND) -> UINT);
     unsafe { GetDpiForWindow(hwnd) }
 }
 #[inline]
-pub unsafe fn GetExitCodeProcess(hprocess: HANDLE, lpexitcode: *mut u32) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn GetExitCodeProcess(hprocess : HANDLE, lpexitcode : *mut u32) -> windows_core::BOOL);
+pub unsafe fn GetExitCodeProcess(hprocess: HANDLE, lpexitcode: LPDWORD) -> windows_core::BOOL {
+    windows_core::link!("kernel32.dll" "system" fn GetExitCodeProcess(hprocess : HANDLE, lpexitcode : LPDWORD) -> windows_core::BOOL);
     unsafe { GetExitCodeProcess(hprocess, lpexitcode as _) }
 }
 #[inline]
-pub unsafe fn GetFileVersionInfoSizeW<P0>(lptstrfilename: P0, lpdwhandle: Option<*mut u32>) -> u32
+pub unsafe fn GetFileVersionInfoSizeW<P0>(lptstrfilename: P0, lpdwhandle: Option<LPDWORD>) -> DWORD
 where
     P0: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("version.dll" "system" fn GetFileVersionInfoSizeW(lptstrfilename : windows_core::PCWSTR, lpdwhandle : *mut u32) -> u32);
+    windows_core::link!("version.dll" "system" fn GetFileVersionInfoSizeW(lptstrfilename : windows_core::PCWSTR, lpdwhandle : LPDWORD) -> DWORD);
     unsafe {
         GetFileVersionInfoSizeW(
             lptstrfilename.param().abi(),
@@ -438,14 +429,14 @@ where
 #[inline]
 pub unsafe fn GetFileVersionInfoW<P0>(
     lptstrfilename: P0,
-    dwhandle: Option<u32>,
-    dwlen: u32,
-    lpdata: *mut core::ffi::c_void,
+    dwhandle: Option<DWORD>,
+    dwlen: DWORD,
+    lpdata: LPVOID,
 ) -> windows_core::BOOL
 where
     P0: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("version.dll" "system" fn GetFileVersionInfoW(lptstrfilename : windows_core::PCWSTR, dwhandle : u32, dwlen : u32, lpdata : *mut core::ffi::c_void) -> windows_core::BOOL);
+    windows_core::link!("version.dll" "system" fn GetFileVersionInfoW(lptstrfilename : windows_core::PCWSTR, dwhandle : DWORD, dwlen : DWORD, lpdata : LPVOID) -> windows_core::BOOL);
     unsafe {
         GetFileVersionInfoW(
             lptstrfilename.param().abi(),
@@ -466,28 +457,29 @@ pub unsafe fn GetForegroundWindow() -> HWND {
     unsafe { GetForegroundWindow() }
 }
 #[inline]
-pub unsafe fn GetGuiResources(hprocess: HANDLE, uiflags: u32) -> u32 {
-    windows_core::link!("user32.dll" "system" fn GetGuiResources(hprocess : HANDLE, uiflags : u32) -> u32);
+pub unsafe fn GetGuiResources(hprocess: HANDLE, uiflags: DWORD) -> DWORD {
+    windows_core::link!("user32.dll" "system" fn GetGuiResources(hprocess : HANDLE, uiflags : DWORD) -> DWORD);
     unsafe { GetGuiResources(hprocess, uiflags) }
 }
 #[inline]
-pub unsafe fn GetKeyState(nvirtkey: i32) -> i16 {
-    windows_core::link!("user32.dll" "system" fn GetKeyState(nvirtkey : i32) -> i16);
+pub unsafe fn GetKeyState(nvirtkey: i32) -> SHORT {
+    windows_core::link!("user32.dll" "system" fn GetKeyState(nvirtkey : i32) -> SHORT);
     unsafe { GetKeyState(nvirtkey) }
 }
+#[must_use]
 #[inline]
-pub unsafe fn GetLastError() -> u32 {
-    windows_core::link!("kernel32.dll" "system" fn GetLastError() -> u32);
+pub unsafe fn GetLastError() -> DWORD {
+    windows_core::link!("kernel32.dll" "system" fn GetLastError() -> DWORD);
     unsafe { GetLastError() }
 }
 #[inline]
 pub unsafe fn GetMessageW(
-    lpmsg: *mut MSG,
+    lpmsg: LPMSG,
     hwnd: Option<HWND>,
-    wmsgfiltermin: u32,
-    wmsgfiltermax: u32,
+    wmsgfiltermin: UINT,
+    wmsgfiltermax: UINT,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn GetMessageW(lpmsg : *mut MSG, hwnd : HWND, wmsgfiltermin : u32, wmsgfiltermax : u32) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn GetMessageW(lpmsg : LPMSG, hwnd : HWND, wmsgfiltermin : UINT, wmsgfiltermax : UINT) -> windows_core::BOOL);
     unsafe {
         GetMessageW(
             lpmsg as _,
@@ -506,41 +498,41 @@ where
     unsafe { GetModuleHandleW(lpmodulename.param().abi()) }
 }
 #[inline]
-pub unsafe fn GetMonitorInfoW(hmonitor: HMONITOR, lpmi: *mut MONITORINFO) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn GetMonitorInfoW(hmonitor : HMONITOR, lpmi : *mut MONITORINFO) -> windows_core::BOOL);
+pub unsafe fn GetMonitorInfoW(hmonitor: HMONITOR, lpmi: LPMONITORINFO) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn GetMonitorInfoW(hmonitor : HMONITOR, lpmi : LPMONITORINFO) -> windows_core::BOOL);
     unsafe { GetMonitorInfoW(hmonitor, lpmi as _) }
 }
 #[inline]
-pub unsafe fn GetNativeSystemInfo(lpsysteminfo: *mut SYSTEM_INFO) {
-    windows_core::link!("kernel32.dll" "system" fn GetNativeSystemInfo(lpsysteminfo : *mut SYSTEM_INFO));
+pub unsafe fn GetNativeSystemInfo(lpsysteminfo: LPSYSTEM_INFO) {
+    windows_core::link!("kernel32.dll" "system" fn GetNativeSystemInfo(lpsysteminfo : LPSYSTEM_INFO));
     unsafe { GetNativeSystemInfo(lpsysteminfo as _) }
 }
 #[inline]
 pub unsafe fn GetProcessHandleCount(
     hprocess: HANDLE,
-    pdwhandlecount: *mut u32,
+    pdwhandlecount: PDWORD,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn GetProcessHandleCount(hprocess : HANDLE, pdwhandlecount : *mut u32) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn GetProcessHandleCount(hprocess : HANDLE, pdwhandlecount : PDWORD) -> windows_core::BOOL);
     unsafe { GetProcessHandleCount(hprocess, pdwhandlecount as _) }
 }
 #[inline]
 pub unsafe fn GetProcessMemoryInfo(
     process: HANDLE,
-    ppsmemcounters: *mut PROCESS_MEMORY_COUNTERS,
-    cb: u32,
+    ppsmemcounters: PPROCESS_MEMORY_COUNTERS,
+    cb: DWORD,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" "K32GetProcessMemoryInfo" fn GetProcessMemoryInfo(process : HANDLE, ppsmemcounters : *mut PROCESS_MEMORY_COUNTERS, cb : u32) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" "K32GetProcessMemoryInfo" fn GetProcessMemoryInfo(process : HANDLE, ppsmemcounters : PPROCESS_MEMORY_COUNTERS, cb : DWORD) -> windows_core::BOOL);
     unsafe { GetProcessMemoryInfo(process, ppsmemcounters as _, cb) }
 }
 #[inline]
 pub unsafe fn GetProcessTimes(
     hprocess: HANDLE,
-    lpcreationtime: *mut FILETIME,
-    lpexittime: *mut FILETIME,
-    lpkerneltime: *mut FILETIME,
-    lpusertime: *mut FILETIME,
+    lpcreationtime: LPFILETIME,
+    lpexittime: LPFILETIME,
+    lpkerneltime: LPFILETIME,
+    lpusertime: LPFILETIME,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn GetProcessTimes(hprocess : HANDLE, lpcreationtime : *mut FILETIME, lpexittime : *mut FILETIME, lpkerneltime : *mut FILETIME, lpusertime : *mut FILETIME) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn GetProcessTimes(hprocess : HANDLE, lpcreationtime : LPFILETIME, lpexittime : LPFILETIME, lpkerneltime : LPFILETIME, lpusertime : LPFILETIME) -> windows_core::BOOL);
     unsafe {
         GetProcessTimes(
             hprocess,
@@ -561,8 +553,8 @@ pub unsafe fn GetSecurityInfo(
     ppdacl: Option<*mut PACL>,
     ppsacl: Option<*mut PACL>,
     ppsecuritydescriptor: Option<*mut PSECURITY_DESCRIPTOR>,
-) -> u32 {
-    windows_core::link!("advapi32.dll" "system" fn GetSecurityInfo(handle : HANDLE, objecttype : SE_OBJECT_TYPE, securityinfo : SECURITY_INFORMATION, ppsidowner : *mut PSID, ppsidgroup : *mut PSID, ppdacl : *mut PACL, ppsacl : *mut PACL, ppsecuritydescriptor : *mut PSECURITY_DESCRIPTOR) -> u32);
+) -> DWORD {
+    windows_core::link!("advapi32.dll" "system" fn GetSecurityInfo(handle : HANDLE, objecttype : SE_OBJECT_TYPE, securityinfo : SECURITY_INFORMATION, ppsidowner : *mut PSID, ppsidgroup : *mut PSID, ppdacl : *mut PACL, ppsacl : *mut PACL, ppsecuritydescriptor : *mut PSECURITY_DESCRIPTOR) -> DWORD);
     unsafe {
         GetSecurityInfo(
             handle,
@@ -577,8 +569,8 @@ pub unsafe fn GetSecurityInfo(
     }
 }
 #[inline]
-pub unsafe fn GetSysColor(nindex: i32) -> u32 {
-    windows_core::link!("user32.dll" "system" fn GetSysColor(nindex : i32) -> u32);
+pub unsafe fn GetSysColor(nindex: i32) -> DWORD {
+    windows_core::link!("user32.dll" "system" fn GetSysColor(nindex : i32) -> DWORD);
     unsafe { GetSysColor(nindex) }
 }
 #[inline]
@@ -587,13 +579,9 @@ pub unsafe fn GetSystemMetrics(nindex: i32) -> i32 {
     unsafe { GetSystemMetrics(nindex) }
 }
 #[inline]
-pub unsafe fn GetSystemTimePreciseAsFileTime() -> FILETIME {
-    windows_core::link!("kernel32.dll" "system" fn GetSystemTimePreciseAsFileTime(lpsystemtimeasfiletime : *mut FILETIME));
-    unsafe {
-        let mut result__ = core::mem::zeroed();
-        GetSystemTimePreciseAsFileTime(&mut result__);
-        result__
-    }
+pub unsafe fn GetSystemTimePreciseAsFileTime(lpsystemtimeasfiletime: LPFILETIME) {
+    windows_core::link!("kernel32.dll" "system" fn GetSystemTimePreciseAsFileTime(lpsystemtimeasfiletime : LPFILETIME));
+    unsafe { GetSystemTimePreciseAsFileTime(lpsystemtimeasfiletime as _) }
 }
 #[inline]
 pub unsafe fn GetThreadDpiAwarenessContext() -> DPI_AWARENESS_CONTEXT {
@@ -604,11 +592,11 @@ pub unsafe fn GetThreadDpiAwarenessContext() -> DPI_AWARENESS_CONTEXT {
 pub unsafe fn GetTokenInformation(
     tokenhandle: HANDLE,
     tokeninformationclass: TOKEN_INFORMATION_CLASS,
-    tokeninformation: Option<*mut core::ffi::c_void>,
-    tokeninformationlength: u32,
-    returnlength: *mut u32,
+    tokeninformation: Option<LPVOID>,
+    tokeninformationlength: DWORD,
+    returnlength: PDWORD,
 ) -> windows_core::BOOL {
-    windows_core::link!("advapi32.dll" "system" fn GetTokenInformation(tokenhandle : HANDLE, tokeninformationclass : TOKEN_INFORMATION_CLASS, tokeninformation : *mut core::ffi::c_void, tokeninformationlength : u32, returnlength : *mut u32) -> windows_core::BOOL);
+    windows_core::link!("advapi32.dll" "system" fn GetTokenInformation(tokenhandle : HANDLE, tokeninformationclass : TOKEN_INFORMATION_CLASS, tokeninformation : LPVOID, tokeninformationlength : DWORD, returnlength : PDWORD) -> windows_core::BOOL);
     unsafe {
         GetTokenInformation(
             tokenhandle,
@@ -622,10 +610,10 @@ pub unsafe fn GetTokenInformation(
 #[inline]
 pub unsafe fn GetUpdateRect(
     hwnd: HWND,
-    lprect: Option<*mut RECT>,
+    lprect: Option<LPRECT>,
     berase: bool,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn GetUpdateRect(hwnd : HWND, lprect : *mut RECT, berase : windows_core::BOOL) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn GetUpdateRect(hwnd : HWND, lprect : LPRECT, berase : windows_core::BOOL) -> windows_core::BOOL);
     unsafe {
         GetUpdateRect(
             hwnd,
@@ -635,9 +623,15 @@ pub unsafe fn GetUpdateRect(
     }
 }
 #[inline]
-pub unsafe fn GetWindow(hwnd: HWND, ucmd: u32) -> HWND {
-    windows_core::link!("user32.dll" "system" fn GetWindow(hwnd : HWND, ucmd : u32) -> HWND);
+pub unsafe fn GetWindow(hwnd: HWND, ucmd: UINT) -> HWND {
+    windows_core::link!("user32.dll" "system" fn GetWindow(hwnd : HWND, ucmd : UINT) -> HWND);
     unsafe { GetWindow(hwnd, ucmd) }
+}
+#[cfg(target_arch = "x86")]
+#[inline]
+pub unsafe fn GetWindowLongPtrW(hwnd: HWND, nindex: i32) -> LONG {
+    windows_core::link!("user32.dll" "system" "GetWindowLongW" fn GetWindowLongPtrW(hwnd : HWND, nindex : i32) -> LONG);
+    unsafe { GetWindowLongPtrW(hwnd, nindex) }
 }
 #[cfg(any(
     target_arch = "aarch64",
@@ -645,16 +639,9 @@ pub unsafe fn GetWindow(hwnd: HWND, ucmd: u32) -> HWND {
     target_arch = "x86_64"
 ))]
 #[inline]
-pub unsafe fn GetWindowLongPtrW(hwnd: HWND, nindex: i32) -> isize {
-    windows_core::link!("user32.dll" "system" fn GetWindowLongPtrW(hwnd : HWND, nindex : i32) -> isize);
+pub unsafe fn GetWindowLongPtrW(hwnd: HWND, nindex: i32) -> LONG_PTR {
+    windows_core::link!("user32.dll" "system" fn GetWindowLongPtrW(hwnd : HWND, nindex : i32) -> LONG_PTR);
     unsafe { GetWindowLongPtrW(hwnd, nindex) }
-}
-#[cfg(target_pointer_width = "32")]
-pub use GetWindowLongW as GetWindowLongPtrW;
-#[inline]
-pub unsafe fn GetWindowLongW(hwnd: HWND, nindex: i32) -> i32 {
-    windows_core::link!("user32.dll" "system" fn GetWindowLongW(hwnd : HWND, nindex : i32) -> i32);
-    unsafe { GetWindowLongW(hwnd, nindex) }
 }
 #[inline]
 pub unsafe fn GetWindowPlacement(hwnd: HWND, lpwndpl: *mut WINDOWPLACEMENT) -> windows_core::BOOL {
@@ -662,8 +649,8 @@ pub unsafe fn GetWindowPlacement(hwnd: HWND, lpwndpl: *mut WINDOWPLACEMENT) -> w
     unsafe { GetWindowPlacement(hwnd, lpwndpl as _) }
 }
 #[inline]
-pub unsafe fn GetWindowRect(hwnd: HWND, lprect: *mut RECT) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn GetWindowRect(hwnd : HWND, lprect : *mut RECT) -> windows_core::BOOL);
+pub unsafe fn GetWindowRect(hwnd: HWND, lprect: LPRECT) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn GetWindowRect(hwnd : HWND, lprect : LPRECT) -> windows_core::BOOL);
     unsafe { GetWindowRect(hwnd, lprect as _) }
 }
 #[inline]
@@ -677,23 +664,23 @@ pub unsafe fn GetWindowTextW(hwnd: HWND, lpstring: windows_core::PWSTR, nmaxcoun
     unsafe { GetWindowTextW(hwnd, lpstring, nmaxcount) }
 }
 #[inline]
-pub unsafe fn GetWindowThreadProcessId(hwnd: HWND, lpdwprocessid: Option<*mut u32>) -> u32 {
-    windows_core::link!("user32.dll" "system" fn GetWindowThreadProcessId(hwnd : HWND, lpdwprocessid : *mut u32) -> u32);
+pub unsafe fn GetWindowThreadProcessId(hwnd: HWND, lpdwprocessid: Option<LPDWORD>) -> DWORD {
+    windows_core::link!("user32.dll" "system" fn GetWindowThreadProcessId(hwnd : HWND, lpdwprocessid : LPDWORD) -> DWORD);
     unsafe { GetWindowThreadProcessId(hwnd, lpdwprocessid.unwrap_or(core::mem::zeroed()) as _) }
 }
 #[inline]
-pub unsafe fn GlobalAlloc(uflags: u32, dwbytes: usize) -> HGLOBAL {
-    windows_core::link!("kernel32.dll" "system" fn GlobalAlloc(uflags : u32, dwbytes : usize) -> HGLOBAL);
+pub unsafe fn GlobalAlloc(uflags: UINT, dwbytes: SIZE_T) -> HGLOBAL {
+    windows_core::link!("kernel32.dll" "system" fn GlobalAlloc(uflags : UINT, dwbytes : SIZE_T) -> HGLOBAL);
     unsafe { GlobalAlloc(uflags, dwbytes) }
 }
 #[inline]
 pub unsafe fn GlobalFree(hmem: HGLOBAL) -> HGLOBAL {
     windows_core::link!("kernel32.dll" "system" fn GlobalFree(hmem : HGLOBAL) -> HGLOBAL);
-    unsafe { GlobalFree(hmem) }
+    unsafe { GlobalFree(hmem as _) }
 }
 #[inline]
-pub unsafe fn GlobalLock(hmem: HGLOBAL) -> *mut core::ffi::c_void {
-    windows_core::link!("kernel32.dll" "system" fn GlobalLock(hmem : HGLOBAL) -> *mut core::ffi::c_void);
+pub unsafe fn GlobalLock(hmem: HGLOBAL) -> LPVOID {
+    windows_core::link!("kernel32.dll" "system" fn GlobalLock(hmem : HGLOBAL) -> LPVOID);
     unsafe { GlobalLock(hmem) }
 }
 #[inline]
@@ -727,8 +714,8 @@ pub unsafe fn IsChild(hwndparent: HWND, hwnd: HWND) -> windows_core::BOOL {
     unsafe { IsChild(hwndparent, hwnd) }
 }
 #[inline]
-pub unsafe fn IsDialogMessageW(hdlg: HWND, lpmsg: *const MSG) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn IsDialogMessageW(hdlg : HWND, lpmsg : *const MSG) -> windows_core::BOOL);
+pub unsafe fn IsDialogMessageW(hdlg: HWND, lpmsg: LPMSG) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn IsDialogMessageW(hdlg : HWND, lpmsg : LPMSG) -> windows_core::BOOL);
     unsafe { IsDialogMessageW(hdlg, lpmsg) }
 }
 #[inline]
@@ -747,8 +734,8 @@ pub unsafe fn IsWindowVisible(hwnd: HWND) -> windows_core::BOOL {
     unsafe { IsWindowVisible(hwnd) }
 }
 #[inline]
-pub unsafe fn KillTimer(hwnd: Option<HWND>, uidevent: usize) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn KillTimer(hwnd : HWND, uidevent : usize) -> windows_core::BOOL);
+pub unsafe fn KillTimer(hwnd: Option<HWND>, uidevent: UINT_PTR) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn KillTimer(hwnd : HWND, uidevent : UINT_PTR) -> windows_core::BOOL);
     unsafe { KillTimer(hwnd.unwrap_or(core::mem::zeroed()) as _, uidevent) }
 }
 #[inline]
@@ -781,15 +768,15 @@ where
 pub unsafe fn LoadImageW<P1>(
     hinst: Option<HINSTANCE>,
     name: P1,
-    r#type: u32,
+    r#type: UINT,
     cx: i32,
     cy: i32,
-    fuload: u32,
+    fuload: UINT,
 ) -> HANDLE
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("user32.dll" "system" fn LoadImageW(hinst : HINSTANCE, name : windows_core::PCWSTR, r#type : u32, cx : i32, cy : i32, fuload : u32) -> HANDLE);
+    windows_core::link!("user32.dll" "system" fn LoadImageW(hinst : HINSTANCE, name : windows_core::PCWSTR, r#type : UINT, cx : i32, cy : i32, fuload : UINT) -> HANDLE);
     unsafe {
         LoadImageW(
             hinst.unwrap_or(core::mem::zeroed()) as _,
@@ -804,22 +791,22 @@ where
 #[inline]
 pub unsafe fn LocalFree(hmem: HLOCAL) -> HLOCAL {
     windows_core::link!("kernel32.dll" "system" fn LocalFree(hmem : HLOCAL) -> HLOCAL);
-    unsafe { LocalFree(hmem) }
+    unsafe { LocalFree(hmem as _) }
 }
 #[inline]
 pub unsafe fn LookupAccountSidW<P0>(
     lpsystemname: P0,
     sid: PSID,
     name: Option<windows_core::PWSTR>,
-    cchname: *mut u32,
+    cchname: LPDWORD,
     referenceddomainname: Option<windows_core::PWSTR>,
-    cchreferenceddomainname: *mut u32,
-    peuse: *mut SID_NAME_USE,
+    cchreferenceddomainname: LPDWORD,
+    peuse: PSID_NAME_USE,
 ) -> windows_core::BOOL
 where
     P0: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("advapi32.dll" "system" fn LookupAccountSidW(lpsystemname : windows_core::PCWSTR, sid : PSID, name : windows_core::PWSTR, cchname : *mut u32, referenceddomainname : windows_core::PWSTR, cchreferenceddomainname : *mut u32, peuse : *mut SID_NAME_USE) -> windows_core::BOOL);
+    windows_core::link!("advapi32.dll" "system" fn LookupAccountSidW(lpsystemname : windows_core::PCWSTR, sid : PSID, name : windows_core::PWSTR, cchname : LPDWORD, referenceddomainname : windows_core::PWSTR, cchreferenceddomainname : LPDWORD, peuse : PSID_NAME_USE) -> windows_core::BOOL);
     unsafe {
         LookupAccountSidW(
             lpsystemname.param().abi(),
@@ -833,12 +820,12 @@ where
     }
 }
 #[inline]
-pub unsafe fn MessageBoxW<P1, P2>(hwnd: Option<HWND>, lptext: P1, lpcaption: P2, utype: u32) -> i32
+pub unsafe fn MessageBoxW<P1, P2>(hwnd: Option<HWND>, lptext: P1, lpcaption: P2, utype: UINT) -> i32
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
     P2: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("user32.dll" "system" fn MessageBoxW(hwnd : HWND, lptext : windows_core::PCWSTR, lpcaption : windows_core::PCWSTR, utype : u32) -> i32);
+    windows_core::link!("user32.dll" "system" fn MessageBoxW(hwnd : HWND, lptext : windows_core::PCWSTR, lpcaption : windows_core::PCWSTR, utype : UINT) -> i32);
     unsafe {
         MessageBoxW(
             hwnd.unwrap_or(core::mem::zeroed()) as _,
@@ -849,21 +836,21 @@ where
     }
 }
 #[inline]
-pub unsafe fn MonitorFromWindow(hwnd: HWND, dwflags: u32) -> HMONITOR {
-    windows_core::link!("user32.dll" "system" fn MonitorFromWindow(hwnd : HWND, dwflags : u32) -> HMONITOR);
+pub unsafe fn MonitorFromWindow(hwnd: HWND, dwflags: DWORD) -> HMONITOR {
+    windows_core::link!("user32.dll" "system" fn MonitorFromWindow(hwnd : HWND, dwflags : DWORD) -> HMONITOR);
     unsafe { MonitorFromWindow(hwnd, dwflags) }
 }
 #[inline]
 pub unsafe fn MoveFileExW<P0, P1>(
     lpexistingfilename: P0,
     lpnewfilename: P1,
-    dwflags: u32,
+    dwflags: DWORD,
 ) -> windows_core::BOOL
 where
     P0: windows_core::Param<windows_core::PCWSTR>,
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("kernel32.dll" "system" fn MoveFileExW(lpexistingfilename : windows_core::PCWSTR, lpnewfilename : windows_core::PCWSTR, dwflags : u32) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn MoveFileExW(lpexistingfilename : windows_core::PCWSTR, lpnewfilename : windows_core::PCWSTR, dwflags : DWORD) -> windows_core::BOOL);
     unsafe {
         MoveFileExW(
             lpexistingfilename.param().abi(),
@@ -873,25 +860,25 @@ where
     }
 }
 #[inline]
-pub unsafe fn NotifyWinEvent(event: u32, hwnd: HWND, idobject: i32, idchild: i32) {
-    windows_core::link!("user32.dll" "system" fn NotifyWinEvent(event : u32, hwnd : HWND, idobject : i32, idchild : i32));
+pub unsafe fn NotifyWinEvent(event: DWORD, hwnd: HWND, idobject: LONG, idchild: LONG) {
+    windows_core::link!("user32.dll" "system" fn NotifyWinEvent(event : DWORD, hwnd : HWND, idobject : LONG, idchild : LONG));
     unsafe { NotifyWinEvent(event, hwnd, idobject, idchild) }
 }
 #[inline]
 pub unsafe fn NtCreateFile(
-    filehandle: *mut HANDLE,
+    filehandle: PHANDLE,
     desiredaccess: ACCESS_MASK,
-    objectattributes: *const OBJECT_ATTRIBUTES,
-    iostatusblock: *mut IO_STATUS_BLOCK,
-    allocationsize: Option<*const i64>,
-    fileattributes: u32,
-    shareaccess: u32,
-    createdisposition: u32,
-    createoptions: u32,
-    eabuffer: Option<*const core::ffi::c_void>,
-    ealength: u32,
+    objectattributes: POBJECT_ATTRIBUTES,
+    iostatusblock: PIO_STATUS_BLOCK,
+    allocationsize: Option<PLARGE_INTEGER>,
+    fileattributes: ULONG,
+    shareaccess: ULONG,
+    createdisposition: ULONG,
+    createoptions: ULONG,
+    eabuffer: Option<PVOID>,
+    ealength: ULONG,
 ) -> windows_core::NTSTATUS {
-    windows_core::link!("ntdll.dll" "system" fn NtCreateFile(filehandle : *mut HANDLE, desiredaccess : ACCESS_MASK, objectattributes : *const OBJECT_ATTRIBUTES, iostatusblock : *mut IO_STATUS_BLOCK, allocationsize : *const i64, fileattributes : u32, shareaccess : u32, createdisposition : u32, createoptions : u32, eabuffer : *const core::ffi::c_void, ealength : u32) -> windows_core::NTSTATUS);
+    windows_core::link!("ntdll.dll" "system" fn NtCreateFile(filehandle : PHANDLE, desiredaccess : ACCESS_MASK, objectattributes : POBJECT_ATTRIBUTES, iostatusblock : PIO_STATUS_BLOCK, allocationsize : PLARGE_INTEGER, fileattributes : ULONG, shareaccess : ULONG, createdisposition : ULONG, createoptions : ULONG, eabuffer : PVOID, ealength : ULONG) -> windows_core::NTSTATUS);
     unsafe {
         NtCreateFile(
             filehandle as _,
@@ -911,12 +898,12 @@ pub unsafe fn NtCreateFile(
 #[inline]
 pub unsafe fn NtSetInformationFile(
     filehandle: HANDLE,
-    iostatusblock: *mut IO_STATUS_BLOCK,
-    fileinformation: *const core::ffi::c_void,
-    length: u32,
+    iostatusblock: PIO_STATUS_BLOCK,
+    fileinformation: PVOID,
+    length: ULONG,
     fileinformationclass: FILE_INFORMATION_CLASS,
 ) -> windows_core::NTSTATUS {
-    windows_core::link!("ntdll.dll" "system" fn NtSetInformationFile(filehandle : HANDLE, iostatusblock : *mut IO_STATUS_BLOCK, fileinformation : *const core::ffi::c_void, length : u32, fileinformationclass : FILE_INFORMATION_CLASS) -> windows_core::NTSTATUS);
+    windows_core::link!("ntdll.dll" "system" fn NtSetInformationFile(filehandle : HANDLE, iostatusblock : PIO_STATUS_BLOCK, fileinformation : PVOID, length : ULONG, fileinformationclass : FILE_INFORMATION_CLASS) -> windows_core::NTSTATUS);
     unsafe {
         NtSetInformationFile(
             filehandle,
@@ -933,28 +920,32 @@ pub unsafe fn OpenClipboard(hwndnewowner: Option<HWND>) -> windows_core::BOOL {
     unsafe { OpenClipboard(hwndnewowner.unwrap_or(core::mem::zeroed()) as _) }
 }
 #[inline]
-pub unsafe fn OpenProcess(dwdesiredaccess: u32, binherithandle: bool, dwprocessid: u32) -> HANDLE {
-    windows_core::link!("kernel32.dll" "system" fn OpenProcess(dwdesiredaccess : u32, binherithandle : windows_core::BOOL, dwprocessid : u32) -> HANDLE);
+pub unsafe fn OpenProcess(
+    dwdesiredaccess: DWORD,
+    binherithandle: bool,
+    dwprocessid: DWORD,
+) -> HANDLE {
+    windows_core::link!("kernel32.dll" "system" fn OpenProcess(dwdesiredaccess : DWORD, binherithandle : windows_core::BOOL, dwprocessid : DWORD) -> HANDLE);
     unsafe { OpenProcess(dwdesiredaccess, binherithandle.into(), dwprocessid) }
 }
 #[inline]
 pub unsafe fn OpenProcessToken(
     processhandle: HANDLE,
-    desiredaccess: u32,
-    tokenhandle: *mut HANDLE,
+    desiredaccess: DWORD,
+    tokenhandle: PHANDLE,
 ) -> windows_core::BOOL {
-    windows_core::link!("advapi32.dll" "system" fn OpenProcessToken(processhandle : HANDLE, desiredaccess : u32, tokenhandle : *mut HANDLE) -> windows_core::BOOL);
+    windows_core::link!("advapi32.dll" "system" fn OpenProcessToken(processhandle : HANDLE, desiredaccess : DWORD, tokenhandle : PHANDLE) -> windows_core::BOOL);
     unsafe { OpenProcessToken(processhandle, desiredaccess, tokenhandle as _) }
 }
 #[inline]
 pub unsafe fn PeekMessageW(
-    lpmsg: *mut MSG,
+    lpmsg: LPMSG,
     hwnd: Option<HWND>,
-    wmsgfiltermin: u32,
-    wmsgfiltermax: u32,
-    wremovemsg: u32,
+    wmsgfiltermin: UINT,
+    wmsgfiltermax: UINT,
+    wremovemsg: UINT,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn PeekMessageW(lpmsg : *mut MSG, hwnd : HWND, wmsgfiltermin : u32, wmsgfiltermax : u32, wremovemsg : u32) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn PeekMessageW(lpmsg : LPMSG, hwnd : HWND, wmsgfiltermin : UINT, wmsgfiltermax : UINT, wremovemsg : UINT) -> windows_core::BOOL);
     unsafe {
         PeekMessageW(
             lpmsg as _,
@@ -968,11 +959,11 @@ pub unsafe fn PeekMessageW(
 #[inline]
 pub unsafe fn PostMessageW(
     hwnd: Option<HWND>,
-    msg: u32,
+    msg: UINT,
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn PostMessageW(hwnd : HWND, msg : u32, wparam : WPARAM, lparam : LPARAM) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn PostMessageW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM) -> windows_core::BOOL);
     unsafe {
         PostMessageW(
             hwnd.unwrap_or(core::mem::zeroed()) as _,
@@ -989,12 +980,12 @@ pub unsafe fn PostQuitMessage(nexitcode: i32) {
 }
 #[inline]
 pub unsafe fn PostThreadMessageW(
-    idthread: u32,
-    msg: u32,
+    idthread: DWORD,
+    msg: UINT,
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn PostThreadMessageW(idthread : u32, msg : u32, wparam : WPARAM, lparam : LPARAM) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn PostThreadMessageW(idthread : DWORD, msg : UINT, wparam : WPARAM, lparam : LPARAM) -> windows_core::BOOL);
     unsafe { PostThreadMessageW(idthread, msg, wparam, lparam) }
 }
 #[inline]
@@ -1006,19 +997,19 @@ pub unsafe fn RegCloseKey(hkey: HKEY) -> LSTATUS {
 pub unsafe fn RegCreateKeyExW<P1, P3>(
     hkey: HKEY,
     lpsubkey: P1,
-    reserved: Option<u32>,
+    reserved: Option<DWORD>,
     lpclass: P3,
-    dwoptions: u32,
+    dwoptions: DWORD,
     samdesired: REGSAM,
-    lpsecurityattributes: Option<*const SECURITY_ATTRIBUTES>,
-    phkresult: *mut HKEY,
-    lpdwdisposition: Option<*mut u32>,
+    lpsecurityattributes: Option<LPSECURITY_ATTRIBUTES>,
+    phkresult: PHKEY,
+    lpdwdisposition: Option<LPDWORD>,
 ) -> LSTATUS
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
     P3: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("advapi32.dll" "system" fn RegCreateKeyExW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, reserved : u32, lpclass : windows_core::PCWSTR, dwoptions : u32, samdesired : REGSAM, lpsecurityattributes : *const SECURITY_ATTRIBUTES, phkresult : *mut HKEY, lpdwdisposition : *mut u32) -> LSTATUS);
+    windows_core::link!("advapi32.dll" "system" fn RegCreateKeyExW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, reserved : DWORD, lpclass : windows_core::PCWSTR, dwoptions : DWORD, samdesired : REGSAM, lpsecurityattributes : LPSECURITY_ATTRIBUTES, phkresult : PHKEY, lpdwdisposition : LPDWORD) -> LSTATUS);
     unsafe {
         RegCreateKeyExW(
             hkey,
@@ -1054,16 +1045,16 @@ pub unsafe fn RegGetValueW<P1, P2>(
     hkey: HKEY,
     lpsubkey: P1,
     lpvalue: P2,
-    dwflags: u32,
-    pdwtype: Option<*mut u32>,
-    pvdata: Option<*mut core::ffi::c_void>,
-    pcbdata: Option<*mut u32>,
+    dwflags: DWORD,
+    pdwtype: Option<LPDWORD>,
+    pvdata: Option<PVOID>,
+    pcbdata: Option<LPDWORD>,
 ) -> LSTATUS
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
     P2: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("advapi32.dll" "system" fn RegGetValueW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, lpvalue : windows_core::PCWSTR, dwflags : u32, pdwtype : *mut u32, pvdata : *mut core::ffi::c_void, pcbdata : *mut u32) -> LSTATUS);
+    windows_core::link!("advapi32.dll" "system" fn RegGetValueW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, lpvalue : windows_core::PCWSTR, dwflags : DWORD, pdwtype : LPDWORD, pvdata : PVOID, pcbdata : LPDWORD) -> LSTATUS);
     unsafe {
         RegGetValueW(
             hkey,
@@ -1080,14 +1071,14 @@ where
 pub unsafe fn RegOpenKeyExW<P1>(
     hkey: HKEY,
     lpsubkey: P1,
-    uloptions: Option<u32>,
+    uloptions: Option<DWORD>,
     samdesired: REGSAM,
-    phkresult: *mut HKEY,
+    phkresult: PHKEY,
 ) -> LSTATUS
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("advapi32.dll" "system" fn RegOpenKeyExW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, uloptions : u32, samdesired : REGSAM, phkresult : *mut HKEY) -> LSTATUS);
+    windows_core::link!("advapi32.dll" "system" fn RegOpenKeyExW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, uloptions : DWORD, samdesired : REGSAM, phkresult : PHKEY) -> LSTATUS);
     unsafe {
         RegOpenKeyExW(
             hkey,
@@ -1102,22 +1093,23 @@ where
 pub unsafe fn RegSetValueExW<P1>(
     hkey: HKEY,
     lpvaluename: P1,
-    reserved: Option<u32>,
-    dwtype: u32,
-    lpdata: Option<&[u8]>,
+    reserved: Option<DWORD>,
+    dwtype: DWORD,
+    lpdata: Option<*const BYTE>,
+    cbdata: DWORD,
 ) -> LSTATUS
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("advapi32.dll" "system" fn RegSetValueExW(hkey : HKEY, lpvaluename : windows_core::PCWSTR, reserved : u32, dwtype : u32, lpdata : *const u8, cbdata : u32) -> LSTATUS);
+    windows_core::link!("advapi32.dll" "system" fn RegSetValueExW(hkey : HKEY, lpvaluename : windows_core::PCWSTR, reserved : DWORD, dwtype : DWORD, lpdata : *const BYTE, cbdata : DWORD) -> LSTATUS);
     unsafe {
         RegSetValueExW(
             hkey,
             lpvaluename.param().abi(),
             reserved.unwrap_or(core::mem::zeroed()) as _,
             dwtype,
-            lpdata.map_or(core::ptr::null(), |slice| slice.as_ptr()),
-            lpdata.map_or(0, |slice| slice.len().try_into().unwrap()),
+            lpdata.unwrap_or(core::mem::zeroed()) as _,
+            cbdata,
         )
     }
 }
@@ -1127,11 +1119,11 @@ pub unsafe fn RegisterClassW(lpwndclass: *const WNDCLASSW) -> ATOM {
     unsafe { RegisterClassW(lpwndclass) }
 }
 #[inline]
-pub unsafe fn RegisterWindowMessageW<P0>(lpstring: P0) -> u32
+pub unsafe fn RegisterWindowMessageW<P0>(lpstring: P0) -> UINT
 where
     P0: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("user32.dll" "system" fn RegisterWindowMessageW(lpstring : windows_core::PCWSTR) -> u32);
+    windows_core::link!("user32.dll" "system" fn RegisterWindowMessageW(lpstring : windows_core::PCWSTR) -> UINT);
     unsafe { RegisterWindowMessageW(lpstring.param().abi()) }
 }
 #[inline]
@@ -1140,18 +1132,18 @@ pub unsafe fn ReleaseCapture() -> windows_core::BOOL {
     unsafe { ReleaseCapture() }
 }
 #[inline]
-pub unsafe fn RtlNtStatusToDosError(status: windows_core::NTSTATUS) -> u32 {
-    windows_core::link!("ntdll.dll" "system" fn RtlNtStatusToDosError(status : windows_core::NTSTATUS) -> u32);
+pub unsafe fn RtlNtStatusToDosError(status: windows_core::NTSTATUS) -> ULONG {
+    windows_core::link!("ntdll.dll" "system" fn RtlNtStatusToDosError(status : windows_core::NTSTATUS) -> ULONG);
     unsafe { RtlNtStatusToDosError(status) }
 }
 #[inline]
 pub unsafe fn SHChangeNotify(
-    weventid: i32,
-    uflags: u32,
-    dwitem1: Option<*const core::ffi::c_void>,
-    dwitem2: Option<*const core::ffi::c_void>,
+    weventid: LONG,
+    uflags: UINT,
+    dwitem1: Option<LPCVOID>,
+    dwitem2: Option<LPCVOID>,
 ) {
-    windows_core::link!("shell32.dll" "system" fn SHChangeNotify(weventid : i32, uflags : u32, dwitem1 : *const core::ffi::c_void, dwitem2 : *const core::ffi::c_void));
+    windows_core::link!("shell32.dll" "system" fn SHChangeNotify(weventid : LONG, uflags : UINT, dwitem1 : LPCVOID, dwitem2 : LPCVOID));
     unsafe {
         SHChangeNotify(
             weventid,
@@ -1172,42 +1164,41 @@ where
 #[inline]
 pub unsafe fn SHGetKnownFolderPath(
     rfid: *const KNOWNFOLDERID,
-    dwflags: u32,
+    dwflags: DWORD,
     htoken: Option<HANDLE>,
-) -> windows_core::Result<windows_core::PWSTR> {
-    windows_core::link!("shell32.dll" "system" fn SHGetKnownFolderPath(rfid : *const KNOWNFOLDERID, dwflags : u32, htoken : HANDLE, ppszpath : *mut windows_core::PWSTR) -> windows_core::HRESULT);
+    ppszpath: *mut windows_core::PWSTR,
+) -> windows_core::HRESULT {
+    windows_core::link!("shell32.dll" "system" fn SHGetKnownFolderPath(rfid : *const KNOWNFOLDERID, dwflags : DWORD, htoken : HANDLE, ppszpath : *mut windows_core::PWSTR) -> windows_core::HRESULT);
     unsafe {
-        let mut result__ = core::mem::zeroed();
         SHGetKnownFolderPath(
             rfid,
             dwflags,
             htoken.unwrap_or(core::mem::zeroed()) as _,
-            &mut result__,
+            ppszpath as _,
         )
-        .map(|| result__)
     }
 }
 #[inline]
-pub unsafe fn ScreenToClient(hwnd: HWND, lppoint: *mut POINT) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn ScreenToClient(hwnd : HWND, lppoint : *mut POINT) -> windows_core::BOOL);
+pub unsafe fn ScreenToClient(hwnd: HWND, lppoint: LPPOINT) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn ScreenToClient(hwnd : HWND, lppoint : LPPOINT) -> windows_core::BOOL);
     unsafe { ScreenToClient(hwnd, lppoint as _) }
 }
 #[inline]
-pub unsafe fn SendInput(pinputs: &[INPUT], cbsize: i32) -> u32 {
-    windows_core::link!("user32.dll" "system" fn SendInput(cinputs : u32, pinputs : *const INPUT, cbsize : i32) -> u32);
-    unsafe { SendInput(pinputs.len().try_into().unwrap(), pinputs.as_ptr(), cbsize) }
+pub unsafe fn SendInput(cinputs: UINT, pinputs: LPINPUT, cbsize: i32) -> UINT {
+    windows_core::link!("user32.dll" "system" fn SendInput(cinputs : UINT, pinputs : LPINPUT, cbsize : i32) -> UINT);
+    unsafe { SendInput(cinputs, pinputs, cbsize) }
 }
 #[inline]
 pub unsafe fn SendMessageTimeoutW(
     hwnd: HWND,
-    msg: u32,
+    msg: UINT,
     wparam: WPARAM,
     lparam: LPARAM,
-    fuflags: u32,
-    utimeout: u32,
-    lpdwresult: Option<*mut usize>,
+    fuflags: UINT,
+    utimeout: UINT,
+    lpdwresult: Option<PDWORD_PTR>,
 ) -> LRESULT {
-    windows_core::link!("user32.dll" "system" fn SendMessageTimeoutW(hwnd : HWND, msg : u32, wparam : WPARAM, lparam : LPARAM, fuflags : u32, utimeout : u32, lpdwresult : *mut usize) -> LRESULT);
+    windows_core::link!("user32.dll" "system" fn SendMessageTimeoutW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM, fuflags : UINT, utimeout : UINT, lpdwresult : PDWORD_PTR) -> LRESULT);
     unsafe {
         SendMessageTimeoutW(
             hwnd,
@@ -1221,8 +1212,8 @@ pub unsafe fn SendMessageTimeoutW(
     }
 }
 #[inline]
-pub unsafe fn SendMessageW(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    windows_core::link!("user32.dll" "system" fn SendMessageW(hwnd : HWND, msg : u32, wparam : WPARAM, lparam : LPARAM) -> LRESULT);
+pub unsafe fn SendMessageW(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    windows_core::link!("user32.dll" "system" fn SendMessageW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM) -> LRESULT);
     unsafe { SendMessageW(hwnd, msg, wparam, lparam) }
 }
 #[inline]
@@ -1231,8 +1222,8 @@ pub unsafe fn SetCapture(hwnd: HWND) -> HWND {
     unsafe { SetCapture(hwnd) }
 }
 #[inline]
-pub unsafe fn SetClipboardData(uformat: u32, hmem: Option<HANDLE>) -> HANDLE {
-    windows_core::link!("user32.dll" "system" fn SetClipboardData(uformat : u32, hmem : HANDLE) -> HANDLE);
+pub unsafe fn SetClipboardData(uformat: UINT, hmem: Option<HANDLE>) -> HANDLE {
+    windows_core::link!("user32.dll" "system" fn SetClipboardData(uformat : UINT, hmem : HANDLE) -> HANDLE);
     unsafe { SetClipboardData(uformat, hmem.unwrap_or(core::mem::zeroed()) as _) }
 }
 #[inline]
@@ -1249,10 +1240,10 @@ pub unsafe fn SetForegroundWindow(hwnd: HWND) -> windows_core::BOOL {
 pub unsafe fn SetInformationJobObject(
     hjob: HANDLE,
     jobobjectinformationclass: JOBOBJECTINFOCLASS,
-    lpjobobjectinformation: *const core::ffi::c_void,
-    cbjobobjectinformationlength: u32,
+    lpjobobjectinformation: LPVOID,
+    cbjobobjectinformationlength: DWORD,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn SetInformationJobObject(hjob : HANDLE, jobobjectinformationclass : JOBOBJECTINFOCLASS, lpjobobjectinformation : *const core::ffi::c_void, cbjobobjectinformationlength : u32) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn SetInformationJobObject(hjob : HANDLE, jobobjectinformationclass : JOBOBJECTINFOCLASS, lpjobobjectinformation : LPVOID, cbjobobjectinformationlength : DWORD) -> windows_core::BOOL);
     unsafe {
         SetInformationJobObject(
             hjob,
@@ -1263,8 +1254,8 @@ pub unsafe fn SetInformationJobObject(
     }
 }
 #[inline]
-pub unsafe fn SetMenuDefaultItem(hmenu: HMENU, uitem: u32, fbypos: u32) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn SetMenuDefaultItem(hmenu : HMENU, uitem : u32, fbypos : u32) -> windows_core::BOOL);
+pub unsafe fn SetMenuDefaultItem(hmenu: HMENU, uitem: UINT, fbypos: UINT) -> windows_core::BOOL {
+    windows_core::link!("user32.dll" "system" fn SetMenuDefaultItem(hmenu : HMENU, uitem : UINT, fbypos : UINT) -> windows_core::BOOL);
     unsafe { SetMenuDefaultItem(hmenu, uitem, fbypos) }
 }
 #[inline]
@@ -1275,11 +1266,11 @@ pub unsafe fn SetProcessDpiAwarenessContext(value: DPI_AWARENESS_CONTEXT) -> win
 #[inline]
 pub unsafe fn SetTimer(
     hwnd: Option<HWND>,
-    nidevent: usize,
-    uelapse: u32,
+    nidevent: UINT_PTR,
+    uelapse: UINT,
     lptimerfunc: TIMERPROC,
-) -> usize {
-    windows_core::link!("user32.dll" "system" fn SetTimer(hwnd : HWND, nidevent : usize, uelapse : u32, lptimerfunc : TIMERPROC) -> usize);
+) -> UINT_PTR {
+    windows_core::link!("user32.dll" "system" fn SetTimer(hwnd : HWND, nidevent : UINT_PTR, uelapse : UINT, lptimerfunc : TIMERPROC) -> UINT_PTR);
     unsafe {
         SetTimer(
             hwnd.unwrap_or(core::mem::zeroed()) as _,
@@ -1291,15 +1282,15 @@ pub unsafe fn SetTimer(
 }
 #[inline]
 pub unsafe fn SetWinEventHook(
-    eventmin: u32,
-    eventmax: u32,
+    eventmin: DWORD,
+    eventmax: DWORD,
     hmodwineventproc: Option<HMODULE>,
     pfnwineventproc: WINEVENTPROC,
-    idprocess: u32,
-    idthread: u32,
-    dwflags: u32,
+    idprocess: DWORD,
+    idthread: DWORD,
+    dwflags: DWORD,
 ) -> HWINEVENTHOOK {
-    windows_core::link!("user32.dll" "system" fn SetWinEventHook(eventmin : u32, eventmax : u32, hmodwineventproc : HMODULE, pfnwineventproc : WINEVENTPROC, idprocess : u32, idthread : u32, dwflags : u32) -> HWINEVENTHOOK);
+    windows_core::link!("user32.dll" "system" fn SetWinEventHook(eventmin : DWORD, eventmax : DWORD, hmodwineventproc : HMODULE, pfnwineventproc : WINEVENTPROC, idprocess : DWORD, idthread : DWORD, dwflags : DWORD) -> HWINEVENTHOOK);
     unsafe {
         SetWinEventHook(
             eventmin,
@@ -1312,22 +1303,21 @@ pub unsafe fn SetWinEventHook(
         )
     }
 }
+#[cfg(target_arch = "x86")]
+#[inline]
+pub unsafe fn SetWindowLongPtrW(hwnd: HWND, nindex: i32, dwnewlong: LONG) -> LONG {
+    windows_core::link!("user32.dll" "system" "SetWindowLongW" fn SetWindowLongPtrW(hwnd : HWND, nindex : i32, dwnewlong : LONG) -> LONG);
+    unsafe { SetWindowLongPtrW(hwnd, nindex, dwnewlong) }
+}
 #[cfg(any(
     target_arch = "aarch64",
     target_arch = "arm64ec",
     target_arch = "x86_64"
 ))]
 #[inline]
-pub unsafe fn SetWindowLongPtrW(hwnd: HWND, nindex: i32, dwnewlong: isize) -> isize {
-    windows_core::link!("user32.dll" "system" fn SetWindowLongPtrW(hwnd : HWND, nindex : i32, dwnewlong : isize) -> isize);
+pub unsafe fn SetWindowLongPtrW(hwnd: HWND, nindex: i32, dwnewlong: LONG_PTR) -> LONG_PTR {
+    windows_core::link!("user32.dll" "system" fn SetWindowLongPtrW(hwnd : HWND, nindex : i32, dwnewlong : LONG_PTR) -> LONG_PTR);
     unsafe { SetWindowLongPtrW(hwnd, nindex, dwnewlong) }
-}
-#[cfg(target_pointer_width = "32")]
-pub use SetWindowLongW as SetWindowLongPtrW;
-#[inline]
-pub unsafe fn SetWindowLongW(hwnd: HWND, nindex: i32, dwnewlong: i32) -> i32 {
-    windows_core::link!("user32.dll" "system" fn SetWindowLongW(hwnd : HWND, nindex : i32, dwnewlong : i32) -> i32);
-    unsafe { SetWindowLongW(hwnd, nindex, dwnewlong) }
 }
 #[inline]
 pub unsafe fn SetWindowPlacement(
@@ -1345,9 +1335,9 @@ pub unsafe fn SetWindowPos(
     y: i32,
     cx: i32,
     cy: i32,
-    uflags: u32,
+    uflags: UINT,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn SetWindowPos(hwnd : HWND, hwndinsertafter : HWND, x : i32, y : i32, cx : i32, cy : i32, uflags : u32) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn SetWindowPos(hwnd : HWND, hwndinsertafter : HWND, x : i32, y : i32, cx : i32, cy : i32, uflags : UINT) -> windows_core::BOOL);
     unsafe {
         SetWindowPos(
             hwnd,
@@ -1375,7 +1365,7 @@ pub unsafe fn ShellExecuteW<P1, P2, P3, P4>(
     lpfile: P2,
     lpparameters: P3,
     lpdirectory: P4,
-    nshowcmd: i32,
+    nshowcmd: INT,
 ) -> HINSTANCE
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
@@ -1383,7 +1373,7 @@ where
     P3: windows_core::Param<windows_core::PCWSTR>,
     P4: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("shell32.dll" "system" fn ShellExecuteW(hwnd : HWND, lpoperation : windows_core::PCWSTR, lpfile : windows_core::PCWSTR, lpparameters : windows_core::PCWSTR, lpdirectory : windows_core::PCWSTR, nshowcmd : i32) -> HINSTANCE);
+    windows_core::link!("shell32.dll" "system" fn ShellExecuteW(hwnd : HWND, lpoperation : windows_core::PCWSTR, lpfile : windows_core::PCWSTR, lpparameters : windows_core::PCWSTR, lpdirectory : windows_core::PCWSTR, nshowcmd : INT) -> HINSTANCE);
     unsafe {
         ShellExecuteW(
             hwnd.unwrap_or(core::mem::zeroed()) as _,
@@ -1396,11 +1386,8 @@ where
     }
 }
 #[inline]
-pub unsafe fn Shell_NotifyIconW(
-    dwmessage: u32,
-    lpdata: *const NOTIFYICONDATAW,
-) -> windows_core::BOOL {
-    windows_core::link!("shell32.dll" "system" fn Shell_NotifyIconW(dwmessage : u32, lpdata : *const NOTIFYICONDATAW) -> windows_core::BOOL);
+pub unsafe fn Shell_NotifyIconW(dwmessage: DWORD, lpdata: PNOTIFYICONDATAW) -> windows_core::BOOL {
+    windows_core::link!("shell32.dll" "system" fn Shell_NotifyIconW(dwmessage : DWORD, lpdata : PNOTIFYICONDATAW) -> windows_core::BOOL);
     unsafe { Shell_NotifyIconW(dwmessage, lpdata) }
 }
 #[inline]
@@ -1410,21 +1397,21 @@ pub unsafe fn ShowWindow(hwnd: HWND, ncmdshow: i32) -> windows_core::BOOL {
 }
 #[inline]
 pub unsafe fn SystemParametersInfoW(
-    uiaction: u32,
-    uiparam: u32,
-    pvparam: *mut core::ffi::c_void,
-    fwinini: u32,
+    uiaction: UINT,
+    uiparam: UINT,
+    pvparam: PVOID,
+    fwinini: UINT,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn SystemParametersInfoW(uiaction : u32, uiparam : u32, pvparam : *mut core::ffi::c_void, fwinini : u32) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn SystemParametersInfoW(uiaction : UINT, uiparam : UINT, pvparam : PVOID, fwinini : UINT) -> windows_core::BOOL);
     unsafe { SystemParametersInfoW(uiaction, uiparam, pvparam as _, fwinini) }
 }
 #[inline]
 pub unsafe fn SystemTimeToTzSpecificLocalTime(
     lptimezoneinformation: Option<*const TIME_ZONE_INFORMATION>,
     lpuniversaltime: *const SYSTEMTIME,
-    lplocaltime: *mut SYSTEMTIME,
+    lplocaltime: LPSYSTEMTIME,
 ) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn SystemTimeToTzSpecificLocalTime(lptimezoneinformation : *const TIME_ZONE_INFORMATION, lpuniversaltime : *const SYSTEMTIME, lplocaltime : *mut SYSTEMTIME) -> windows_core::BOOL);
+    windows_core::link!("kernel32.dll" "system" fn SystemTimeToTzSpecificLocalTime(lptimezoneinformation : *const TIME_ZONE_INFORMATION, lpuniversaltime : *const SYSTEMTIME, lplocaltime : LPSYSTEMTIME) -> windows_core::BOOL);
     unsafe {
         SystemTimeToTzSpecificLocalTime(
             lptimezoneinformation.unwrap_or(core::mem::zeroed()) as _,
@@ -1434,25 +1421,25 @@ pub unsafe fn SystemTimeToTzSpecificLocalTime(
     }
 }
 #[inline]
-pub unsafe fn Thread32First(hsnapshot: HANDLE, lpte: *mut THREADENTRY32) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn Thread32First(hsnapshot : HANDLE, lpte : *mut THREADENTRY32) -> windows_core::BOOL);
-    unsafe { Thread32First(hsnapshot, lpte as _) }
+pub unsafe fn Thread32First(hsnapshot: HANDLE, lpte: LPTHREADENTRY32) -> windows_core::BOOL {
+    windows_core::link!("kernel32.dll" "system" fn Thread32First(hsnapshot : HANDLE, lpte : LPTHREADENTRY32) -> windows_core::BOOL);
+    unsafe { Thread32First(hsnapshot as _, lpte as _) }
 }
 #[inline]
-pub unsafe fn Thread32Next(hsnapshot: HANDLE, lpte: *mut THREADENTRY32) -> windows_core::BOOL {
-    windows_core::link!("kernel32.dll" "system" fn Thread32Next(hsnapshot : HANDLE, lpte : *mut THREADENTRY32) -> windows_core::BOOL);
-    unsafe { Thread32Next(hsnapshot, lpte as _) }
+pub unsafe fn Thread32Next(hsnapshot: HANDLE, lpte: LPTHREADENTRY32) -> windows_core::BOOL {
+    windows_core::link!("kernel32.dll" "system" fn Thread32Next(hsnapshot : HANDLE, lpte : LPTHREADENTRY32) -> windows_core::BOOL);
+    unsafe { Thread32Next(hsnapshot as _, lpte as _) }
 }
 #[inline]
 pub unsafe fn TrackPopupMenuEx(
     hmenu: HMENU,
-    uflags: u32,
+    uflags: UINT,
     x: i32,
     y: i32,
     hwnd: HWND,
-    lptpm: Option<*const TPMPARAMS>,
+    lptpm: Option<LPTPMPARAMS>,
 ) -> windows_core::BOOL {
-    windows_core::link!("user32.dll" "system" fn TrackPopupMenuEx(hmenu : HMENU, uflags : u32, x : i32, y : i32, hwnd : HWND, lptpm : *const TPMPARAMS) -> windows_core::BOOL);
+    windows_core::link!("user32.dll" "system" fn TrackPopupMenuEx(hmenu : HMENU, uflags : UINT, x : i32, y : i32, hwnd : HWND, lptpm : LPTPMPARAMS) -> windows_core::BOOL);
     unsafe {
         TrackPopupMenuEx(
             hmenu,
@@ -1502,15 +1489,15 @@ pub unsafe fn ValidateRect(hwnd: Option<HWND>, lprect: Option<*const RECT>) -> w
 }
 #[inline]
 pub unsafe fn VerQueryValueW<P1>(
-    pblock: *const core::ffi::c_void,
+    pblock: LPCVOID,
     lpsubblock: P1,
-    lplpbuffer: *mut *mut core::ffi::c_void,
-    pulen: *mut u32,
+    lplpbuffer: *mut LPVOID,
+    pulen: PUINT,
 ) -> windows_core::BOOL
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("version.dll" "system" fn VerQueryValueW(pblock : *const core::ffi::c_void, lpsubblock : windows_core::PCWSTR, lplpbuffer : *mut *mut core::ffi::c_void, pulen : *mut u32) -> windows_core::BOOL);
+    windows_core::link!("version.dll" "system" fn VerQueryValueW(pblock : LPCVOID, lpsubblock : windows_core::PCWSTR, lplpbuffer : *mut LPVOID, pulen : PUINT) -> windows_core::BOOL);
     unsafe {
         VerQueryValueW(
             pblock,
@@ -1521,14 +1508,14 @@ where
     }
 }
 #[inline]
-pub unsafe fn WTSRegisterSessionNotification(hwnd: HWND, dwflags: u32) -> windows_core::BOOL {
-    windows_core::link!("wtsapi32.dll" "system" fn WTSRegisterSessionNotification(hwnd : HWND, dwflags : u32) -> windows_core::BOOL);
-    unsafe { WTSRegisterSessionNotification(hwnd, dwflags) }
+pub unsafe fn WTSRegisterSessionNotification(hwnd: HWND, dwflags: DWORD) -> windows_core::BOOL {
+    windows_core::link!("wtsapi32.dll" "system" fn WTSRegisterSessionNotification(hwnd : HWND, dwflags : DWORD) -> windows_core::BOOL);
+    unsafe { WTSRegisterSessionNotification(hwnd as _, dwflags) }
 }
 #[inline]
 pub unsafe fn WTSUnRegisterSessionNotification(hwnd: HWND) -> windows_core::BOOL {
     windows_core::link!("wtsapi32.dll" "system" fn WTSUnRegisterSessionNotification(hwnd : HWND) -> windows_core::BOOL);
-    unsafe { WTSUnRegisterSessionNotification(hwnd) }
+    unsafe { WTSUnRegisterSessionNotification(hwnd as _) }
 }
 #[inline]
 pub unsafe fn WinHttpCloseHandle(hinternet: HINTERNET) -> windows_core::BOOL {
@@ -1540,12 +1527,12 @@ pub unsafe fn WinHttpConnect<P1>(
     hsession: HINTERNET,
     pswzservername: P1,
     nserverport: INTERNET_PORT,
-    dwreserved: u32,
+    dwreserved: DWORD,
 ) -> HINTERNET
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpConnect(hsession : HINTERNET, pswzservername : windows_core::PCWSTR, nserverport : INTERNET_PORT, dwreserved : u32) -> HINTERNET);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpConnect(hsession : HINTERNET, pswzservername : windows_core::PCWSTR, nserverport : INTERNET_PORT, dwreserved : DWORD) -> HINTERNET);
     unsafe {
         WinHttpConnect(
             hsession,
@@ -1558,17 +1545,17 @@ where
 #[inline]
 pub unsafe fn WinHttpOpen<P0, P2, P3>(
     pszagentw: P0,
-    dwaccesstype: u32,
+    dwaccesstype: DWORD,
     pszproxyw: P2,
     pszproxybypassw: P3,
-    dwflags: u32,
+    dwflags: DWORD,
 ) -> HINTERNET
 where
     P0: windows_core::Param<windows_core::PCWSTR>,
     P2: windows_core::Param<windows_core::PCWSTR>,
     P3: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpOpen(pszagentw : windows_core::PCWSTR, dwaccesstype : u32, pszproxyw : windows_core::PCWSTR, pszproxybypassw : windows_core::PCWSTR, dwflags : u32) -> HINTERNET);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpOpen(pszagentw : windows_core::PCWSTR, dwaccesstype : DWORD, pszproxyw : windows_core::PCWSTR, pszproxybypassw : windows_core::PCWSTR, dwflags : DWORD) -> HINTERNET);
     unsafe {
         WinHttpOpen(
             pszagentw.param().abi(),
@@ -1586,8 +1573,8 @@ pub unsafe fn WinHttpOpenRequest<P1, P2, P3, P4>(
     pwszobjectname: P2,
     pwszversion: P3,
     pwszreferrer: P4,
-    ppwszaccepttypes: Option<*const windows_core::PCWSTR>,
-    dwflags: u32,
+    ppwszaccepttypes: Option<*mut windows_core::PCWSTR>,
+    dwflags: DWORD,
 ) -> HINTERNET
 where
     P1: windows_core::Param<windows_core::PCWSTR>,
@@ -1595,7 +1582,7 @@ where
     P3: windows_core::Param<windows_core::PCWSTR>,
     P4: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpOpenRequest(hconnect : HINTERNET, pwszverb : windows_core::PCWSTR, pwszobjectname : windows_core::PCWSTR, pwszversion : windows_core::PCWSTR, pwszreferrer : windows_core::PCWSTR, ppwszaccepttypes : *const windows_core::PCWSTR, dwflags : u32) -> HINTERNET);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpOpenRequest(hconnect : HINTERNET, pwszverb : windows_core::PCWSTR, pwszobjectname : windows_core::PCWSTR, pwszversion : windows_core::PCWSTR, pwszreferrer : windows_core::PCWSTR, ppwszaccepttypes : *mut windows_core::PCWSTR, dwflags : DWORD) -> HINTERNET);
     unsafe {
         WinHttpOpenRequest(
             hconnect,
@@ -1611,16 +1598,16 @@ where
 #[inline]
 pub unsafe fn WinHttpQueryHeaders<P2>(
     hrequest: HINTERNET,
-    dwinfolevel: u32,
+    dwinfolevel: DWORD,
     pwszname: P2,
-    lpbuffer: Option<*mut core::ffi::c_void>,
-    lpdwbufferlength: *mut u32,
-    lpdwindex: Option<*mut u32>,
+    lpbuffer: Option<LPVOID>,
+    lpdwbufferlength: LPDWORD,
+    lpdwindex: Option<LPDWORD>,
 ) -> windows_core::BOOL
 where
     P2: windows_core::Param<windows_core::PCWSTR>,
 {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpQueryHeaders(hrequest : HINTERNET, dwinfolevel : u32, pwszname : windows_core::PCWSTR, lpbuffer : *mut core::ffi::c_void, lpdwbufferlength : *mut u32, lpdwindex : *mut u32) -> windows_core::BOOL);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpQueryHeaders(hrequest : HINTERNET, dwinfolevel : DWORD, pwszname : windows_core::PCWSTR, lpbuffer : LPVOID, lpdwbufferlength : LPDWORD, lpdwindex : LPDWORD) -> windows_core::BOOL);
     unsafe {
         WinHttpQueryHeaders(
             hrequest,
@@ -1635,11 +1622,11 @@ where
 #[inline]
 pub unsafe fn WinHttpReadData(
     hrequest: HINTERNET,
-    lpbuffer: *mut core::ffi::c_void,
-    dwnumberofbytestoread: u32,
-    lpdwnumberofbytesread: *mut u32,
+    lpbuffer: LPVOID,
+    dwnumberofbytestoread: DWORD,
+    lpdwnumberofbytesread: LPDWORD,
 ) -> windows_core::BOOL {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpReadData(hrequest : HINTERNET, lpbuffer : *mut core::ffi::c_void, dwnumberofbytestoread : u32, lpdwnumberofbytesread : *mut u32) -> windows_core::BOOL);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpReadData(hrequest : HINTERNET, lpbuffer : LPVOID, dwnumberofbytestoread : DWORD, lpdwnumberofbytesread : LPDWORD) -> windows_core::BOOL);
     unsafe {
         WinHttpReadData(
             hrequest,
@@ -1652,26 +1639,27 @@ pub unsafe fn WinHttpReadData(
 #[inline]
 pub unsafe fn WinHttpReceiveResponse(
     hrequest: HINTERNET,
-    lpreserved: *const core::ffi::c_void,
+    lpreserved: LPVOID,
 ) -> windows_core::BOOL {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpReceiveResponse(hrequest : HINTERNET, lpreserved : *const core::ffi::c_void) -> windows_core::BOOL);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpReceiveResponse(hrequest : HINTERNET, lpreserved : LPVOID) -> windows_core::BOOL);
     unsafe { WinHttpReceiveResponse(hrequest, lpreserved) }
 }
 #[inline]
 pub unsafe fn WinHttpSendRequest(
     hrequest: HINTERNET,
-    lpszheaders: Option<&[u16]>,
-    lpoptional: Option<*const core::ffi::c_void>,
-    dwoptionallength: u32,
-    dwtotallength: u32,
-    dwcontext: usize,
+    lpszheaders: Option<windows_core::PCWSTR>,
+    dwheaderslength: DWORD,
+    lpoptional: Option<LPVOID>,
+    dwoptionallength: DWORD,
+    dwtotallength: DWORD,
+    dwcontext: DWORD_PTR,
 ) -> windows_core::BOOL {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpSendRequest(hrequest : HINTERNET, lpszheaders : windows_core::PCWSTR, dwheaderslength : u32, lpoptional : *const core::ffi::c_void, dwoptionallength : u32, dwtotallength : u32, dwcontext : usize) -> windows_core::BOOL);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpSendRequest(hrequest : HINTERNET, lpszheaders : windows_core::PCWSTR, dwheaderslength : DWORD, lpoptional : LPVOID, dwoptionallength : DWORD, dwtotallength : DWORD, dwcontext : DWORD_PTR) -> windows_core::BOOL);
     unsafe {
         WinHttpSendRequest(
             hrequest,
-            core::mem::transmute(lpszheaders.map_or(core::ptr::null(), |slice| slice.as_ptr())),
-            lpszheaders.map_or(0, |slice| slice.len().try_into().unwrap()),
+            lpszheaders.unwrap_or(core::mem::zeroed()) as _,
+            dwheaderslength,
             lpoptional.unwrap_or(core::mem::zeroed()) as _,
             dwoptionallength,
             dwtotallength,
@@ -1682,11 +1670,11 @@ pub unsafe fn WinHttpSendRequest(
 #[inline]
 pub unsafe fn WinHttpSetOption(
     hinternet: Option<HINTERNET>,
-    dwoption: u32,
-    lpbuffer: *mut core::ffi::c_void,
-    dwbufferlength: u32,
+    dwoption: DWORD,
+    lpbuffer: LPVOID,
+    dwbufferlength: DWORD,
 ) -> windows_core::BOOL {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpSetOption(hinternet : HINTERNET, dwoption : u32, lpbuffer : *mut core::ffi::c_void, dwbufferlength : u32) -> windows_core::BOOL);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpSetOption(hinternet : HINTERNET, dwoption : DWORD, lpbuffer : LPVOID, dwbufferlength : DWORD) -> windows_core::BOOL);
     unsafe {
         WinHttpSetOption(
             hinternet.unwrap_or(core::mem::zeroed()) as _,
@@ -1700,10 +1688,10 @@ pub unsafe fn WinHttpSetOption(
 pub unsafe fn WinHttpSetStatusCallback(
     hinternet: HINTERNET,
     lpfninternetcallback: WINHTTP_STATUS_CALLBACK,
-    dwnotificationflags: u32,
-    dwreserved: usize,
+    dwnotificationflags: DWORD,
+    dwreserved: DWORD_PTR,
 ) -> WINHTTP_STATUS_CALLBACK {
-    windows_core::link!("winhttp.dll" "system" fn WinHttpSetStatusCallback(hinternet : HINTERNET, lpfninternetcallback : WINHTTP_STATUS_CALLBACK, dwnotificationflags : u32, dwreserved : usize) -> WINHTTP_STATUS_CALLBACK);
+    windows_core::link!("winhttp.dll" "system" fn WinHttpSetStatusCallback(hinternet : HINTERNET, lpfninternetcallback : WINHTTP_STATUS_CALLBACK, dwnotificationflags : DWORD, dwreserved : DWORD_PTR) -> WINHTTP_STATUS_CALLBACK);
     unsafe {
         WinHttpSetStatusCallback(
             hinternet,
@@ -1732,45 +1720,47 @@ pub unsafe fn WinHttpSetTimeouts(
         )
     }
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct ACCESS_MASK(pub u32);
+pub type ACCESS_MASK = u32;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ACL {
-    pub AclRevision: u8,
-    pub Sbz1: u8,
-    pub AclSize: u16,
-    pub AceCount: u16,
-    pub Sbz2: u16,
+    pub AclRevision: BYTE,
+    pub Sbz1: BYTE,
+    pub AclSize: WORD,
+    pub AceCount: WORD,
+    pub Sbz2: WORD,
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct ATOM(pub u16);
+pub type ATOM = u16;
 pub const BM_GETCHECK: i32 = 240;
 pub const BM_SETCHECK: i32 = 241;
+pub type BOOLEAN = u8;
 pub const BST_CHECKED: i32 = 1;
+pub type BYTE = u8;
 pub const CBN_SELCHANGE: i32 = 1;
 pub const CB_ADDSTRING: i32 = 323;
 pub const CB_GETCURSEL: i32 = 327;
 pub const CB_RESETCONTENT: i32 = 331;
 pub const CB_SETCURSEL: i32 = 334;
 pub const CF_UNICODETEXT: i32 = 13;
-pub type CLSCTX = u32;
+pub type CHAR = i8;
+pub type CLSCTX = i32;
 pub const CLSCTX_INPROC_SERVER: CLSCTX = 1;
 pub type COINIT = i32;
 pub const COINIT_MULTITHREADED: COINIT = 0;
 pub const COLOR_WINDOW: i32 = 5;
 pub const COLOR_WINDOWTEXT: i32 = 8;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct CONTROLTYPEID(pub i32);
+pub type CONTROLTYPEID = i32;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct COPYDATASTRUCT {
-    pub dwData: usize,
-    pub cbData: u32,
-    pub lpData: *mut core::ffi::c_void,
+    pub dwData: ULONG_PTR,
+    pub cbData: DWORD,
+    pub lpData: PVOID,
+}
+impl Default for COPYDATASTRUCT {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 pub const CREATE_NO_WINDOW: i32 = 134217728;
 pub const CUIAutomation: windows_core::GUID =
@@ -1779,7 +1769,7 @@ pub const CUIAutomation: windows_core::GUID =
 #[derive(Clone, Copy)]
 pub union CY {
     pub Anonymous: CY_0,
-    pub int64: i64,
+    pub int64: LONGLONG,
 }
 impl Default for CY {
     fn default() -> Self {
@@ -1789,19 +1779,20 @@ impl Default for CY {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CY_0 {
-    pub Lo: u32,
-    pub Hi: i32,
+    pub Lo: ULONG,
+    pub Hi: LONG,
 }
 pub type D2D1_ALPHA_MODE = i32;
 pub const D2D1_ALPHA_MODE_IGNORE: D2D1_ALPHA_MODE = 3;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct D2D1_BRUSH_PROPERTIES {
-    pub opacity: f32,
+    pub opacity: FLOAT,
     pub transform: windows_numerics::Matrix3x2,
 }
+pub type D2D1_COLOR_F = D3DCOLORVALUE;
 pub type D2D1_DEBUG_LEVEL = i32;
-pub type D2D1_DRAW_TEXT_OPTIONS = u32;
+pub type D2D1_DRAW_TEXT_OPTIONS = i32;
 pub const D2D1_DRAW_TEXT_OPTIONS_NONE: D2D1_DRAW_TEXT_OPTIONS = 0;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1812,11 +1803,16 @@ pub type D2D1_FACTORY_TYPE = i32;
 pub const D2D1_FACTORY_TYPE_SINGLE_THREADED: D2D1_FACTORY_TYPE = 0;
 pub type D2D1_FEATURE_LEVEL = i32;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct D2D1_HWND_RENDER_TARGET_PROPERTIES {
     pub hwnd: HWND,
-    pub pixelSize: D2D_SIZE_U,
+    pub pixelSize: D2D1_SIZE_U,
     pub presentOptions: D2D1_PRESENT_OPTIONS,
+}
+impl Default for D2D1_HWND_RENDER_TARGET_PROPERTIES {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1824,35 +1820,33 @@ pub struct D2D1_PIXEL_FORMAT {
     pub format: DXGI_FORMAT,
     pub alphaMode: D2D1_ALPHA_MODE,
 }
-pub type D2D1_PRESENT_OPTIONS = u32;
+pub type D2D1_PRESENT_OPTIONS = i32;
 pub const D2D1_PRESENT_OPTIONS_NONE: D2D1_PRESENT_OPTIONS = 0;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct D2D1_RENDER_TARGET_PROPERTIES {
     pub r#type: D2D1_RENDER_TARGET_TYPE,
     pub pixelFormat: D2D1_PIXEL_FORMAT,
-    pub dpiX: f32,
-    pub dpiY: f32,
+    pub dpiX: FLOAT,
+    pub dpiY: FLOAT,
     pub usage: D2D1_RENDER_TARGET_USAGE,
     pub minLevel: D2D1_FEATURE_LEVEL,
 }
 pub type D2D1_RENDER_TARGET_TYPE = i32;
 pub const D2D1_RENDER_TARGET_TYPE_DEFAULT: D2D1_RENDER_TARGET_TYPE = 0;
-pub type D2D1_RENDER_TARGET_USAGE = u32;
+pub type D2D1_RENDER_TARGET_USAGE = i32;
 pub const D2D1_RENDER_TARGET_USAGE_NONE: D2D1_RENDER_TARGET_USAGE = 0;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct D2D1_TAG(pub u64);
+pub type D2D1_SIZE_U = D2D_SIZE_U;
+pub type D2D1_TAG = u64;
 pub type D2D1_TEXT_ANTIALIAS_MODE = i32;
 pub const D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE: D2D1_TEXT_ANTIALIAS_MODE = 1;
 pub const D2DERR_RECREATE_TARGET: windows_core::HRESULT =
     windows_core::HRESULT(0x8899000C_u32 as _);
-pub type D2D_COLOR_F = D3DCOLORVALUE;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct D2D_SIZE_U {
-    pub width: u32,
-    pub height: u32,
+    pub width: UINT32,
+    pub height: UINT32,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1862,12 +1856,13 @@ pub struct D3DCOLORVALUE {
     pub b: f32,
     pub a: f32,
 }
+pub type DATE = f64;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct DECIMAL {
-    pub wReserved: u16,
+    pub wReserved: USHORT,
     pub Anonymous: DECIMAL_0,
-    pub Hi32: u32,
+    pub Hi32: ULONG,
     pub Anonymous2: DECIMAL_1,
 }
 impl Default for DECIMAL {
@@ -1879,7 +1874,7 @@ impl Default for DECIMAL {
 #[derive(Clone, Copy)]
 pub union DECIMAL_0 {
     pub Anonymous: DECIMAL_0_0,
-    pub signscale: u16,
+    pub signscale: USHORT,
 }
 impl Default for DECIMAL_0 {
     fn default() -> Self {
@@ -1889,14 +1884,14 @@ impl Default for DECIMAL_0 {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DECIMAL_0_0 {
-    pub scale: u8,
-    pub sign: u8,
+    pub scale: BYTE,
+    pub sign: BYTE,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union DECIMAL_1 {
     pub Anonymous: DECIMAL_1_0,
-    pub Lo64: u64,
+    pub Lo64: ULONGLONG,
 }
 impl Default for DECIMAL_1 {
     fn default() -> Self {
@@ -1906,22 +1901,32 @@ impl Default for DECIMAL_1 {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DECIMAL_1_0 {
-    pub Lo32: u32,
-    pub Mid32: u32,
+    pub Lo32: ULONG,
+    pub Mid32: ULONG,
 }
 pub const DELETE: i32 = 65536;
 pub type DLGPROC = Option<
-    unsafe extern "system" fn(param0: HWND, param1: u32, param2: WPARAM, param3: LPARAM) -> isize,
+    unsafe extern "system" fn(
+        param0: HWND,
+        param1: UINT,
+        param2: WPARAM,
+        param3: LPARAM,
+    ) -> INT_PTR,
 >;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct DPI_AWARENESS_CONTEXT(pub *mut core::ffi::c_void);
-pub const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: DPI_AWARENESS_CONTEXT =
-    DPI_AWARENESS_CONTEXT(-4 as _);
+pub type DOUBLE = f64;
+pub type DPI_AWARENESS_CONTEXT = *mut DPI_AWARENESS_CONTEXT__;
+pub const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: DPI_AWARENESS_CONTEXT = -4 as _;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DPI_AWARENESS_CONTEXT__ {
+    pub unused: i32,
+}
 pub const DWMSBT_MAINWINDOW: DWM_SYSTEMBACKDROP_TYPE = 2;
 pub const DWMWA_SYSTEMBACKDROP_TYPE: DWMWINDOWATTRIBUTE = 38;
 pub type DWMWINDOWATTRIBUTE = i32;
 pub type DWM_SYSTEMBACKDROP_TYPE = i32;
+pub type DWORD = u32;
+pub type DWORD_PTR = usize;
 pub type DWRITE_FACTORY_TYPE = i32;
 pub const DWRITE_FACTORY_TYPE_SHARED: DWRITE_FACTORY_TYPE = 0;
 pub type DWRITE_FONT_STRETCH = i32;
@@ -1937,15 +1942,15 @@ pub const DWRITE_TEXT_ALIGNMENT_CENTER: DWRITE_TEXT_ALIGNMENT = 2;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DWRITE_TEXT_METRICS {
-    pub left: f32,
-    pub top: f32,
-    pub width: f32,
-    pub widthIncludingTrailingWhitespace: f32,
-    pub height: f32,
-    pub layoutWidth: f32,
-    pub layoutHeight: f32,
-    pub maxBidiReorderingDepth: u32,
-    pub lineCount: u32,
+    pub left: FLOAT,
+    pub top: FLOAT,
+    pub width: FLOAT,
+    pub widthIncludingTrailingWhitespace: FLOAT,
+    pub height: FLOAT,
+    pub layoutWidth: FLOAT,
+    pub layoutHeight: FLOAT,
+    pub maxBidiReorderingDepth: UINT32,
+    pub lineCount: UINT32,
 }
 pub type DWRITE_WORD_WRAPPING = i32;
 pub const DWRITE_WORD_WRAPPING_NO_WRAP: DWRITE_WORD_WRAPPING = 1;
@@ -1968,8 +1973,8 @@ pub const E_POINTER: windows_core::HRESULT = windows_core::HRESULT(0x80004003_u3
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct FILETIME {
-    pub dwLowDateTime: u32,
-    pub dwHighDateTime: u32,
+    pub dwLowDateTime: DWORD,
+    pub dwHighDateTime: DWORD,
 }
 pub const FILE_ATTRIBUTE_REPARSE_POINT: i32 = 1024;
 pub const FILE_CREATE: i32 = 2;
@@ -1977,7 +1982,7 @@ pub const FILE_DIRECTORY_FILE: i32 = 1;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct FILE_DISPOSITION_INFORMATION {
-    pub DeleteFile: bool,
+    pub DeleteFile: BOOLEAN,
 }
 pub const FILE_FLAG_BACKUP_SEMANTICS: i32 = 33554432;
 pub const FILE_FLAG_OPEN_REPARSE_POINT: i32 = 2097152;
@@ -1991,8 +1996,8 @@ pub const FILE_READ_ATTRIBUTES: i32 = 128;
 pub struct FILE_RENAME_INFORMATION {
     pub Anonymous: FILE_RENAME_INFORMATION_0,
     pub RootDirectory: HANDLE,
-    pub FileNameLength: u32,
-    pub FileName: [u16; 1],
+    pub FileNameLength: ULONG,
+    pub FileName: [WCHAR; 1],
 }
 impl Default for FILE_RENAME_INFORMATION {
     fn default() -> Self {
@@ -2002,8 +2007,8 @@ impl Default for FILE_RENAME_INFORMATION {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union FILE_RENAME_INFORMATION_0 {
-    pub ReplaceIfExists: bool,
-    pub Flags: u32,
+    pub ReplaceIfExists: BOOLEAN,
+    pub Flags: ULONG,
 }
 impl Default for FILE_RENAME_INFORMATION_0 {
     fn default() -> Self {
@@ -2015,6 +2020,7 @@ pub const FILE_SHARE_READ: i32 = 1;
 pub const FILE_SHARE_WRITE: i32 = 2;
 pub const FILE_SYNCHRONOUS_IO_NONALERT: i32 = 32;
 pub const FILE_TRAVERSE: i32 = 32;
+pub type FLOAT = f32;
 pub const FSCTL_DELETE_REPARSE_POINT: i32 = 589996;
 pub const FSCTL_GET_REPARSE_POINT: i32 = 589992;
 pub const FSCTL_SET_REPARSE_POINT: i32 = 589988;
@@ -2029,60 +2035,80 @@ pub const GWLP_ID: i32 = -12;
 pub const GWLP_USERDATA: i32 = -21;
 pub const GWL_EXSTYLE: i32 = -20;
 pub const GW_HWNDPREV: i32 = 3;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HANDLE(pub *mut core::ffi::c_void);
+pub type HANDLE = *mut core::ffi::c_void;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HARDWAREINPUT {
-    pub uMsg: u32,
-    pub wParamL: u16,
-    pub wParamH: u16,
+    pub uMsg: DWORD,
+    pub wParamL: WORD,
+    pub wParamH: WORD,
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HBRUSH(pub *mut core::ffi::c_void);
+pub type HBRUSH = *mut HBRUSH__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HBRUSH__ {
+    pub unused: i32,
+}
 pub const HCF_HIGHCONTRASTON: i32 = 1;
-pub type HCURSOR = HICON;
-pub type HGLOBAL = HANDLE;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HICON(pub *mut core::ffi::c_void);
+pub type HCURSOR = *mut HICON__;
+pub type HGLOBAL = *mut core::ffi::c_void;
+pub type HICON = *mut HICON__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HICON__ {
+    pub unused: i32,
+}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HIGHCONTRASTW {
-    pub cbSize: u32,
-    pub dwFlags: u32,
+    pub cbSize: UINT,
+    pub dwFlags: DWORD,
     pub lpszDefaultScheme: windows_core::PWSTR,
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HINSTANCE(pub *mut core::ffi::c_void);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HINTERNET(pub *mut core::ffi::c_void);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HKEY(pub *mut core::ffi::c_void);
-pub const HKEY_CURRENT_USER: HKEY = HKEY(-2147483647 as _);
-pub const HKEY_LOCAL_MACHINE: HKEY = HKEY(-2147483646 as _);
-pub type HLOCAL = HANDLE;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HMENU(pub *mut core::ffi::c_void);
-pub type HMODULE = HINSTANCE;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HMONITOR(pub *mut core::ffi::c_void);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HWINEVENTHOOK(pub *mut core::ffi::c_void);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HWND(pub *mut core::ffi::c_void);
-pub const HWND_NOTOPMOST: HWND = HWND(-2 as _);
-pub const HWND_TOP: HWND = HWND(0 as _);
-pub const HWND_TOPMOST: HWND = HWND(-1 as _);
+pub type HINSTANCE = *mut HINSTANCE__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HINSTANCE__ {
+    pub unused: i32,
+}
+pub type HINTERNET = *mut core::ffi::c_void;
+pub type HKEY = *mut HKEY__;
+pub const HKEY_CURRENT_USER: HKEY = -2147483647 as _;
+pub const HKEY_LOCAL_MACHINE: HKEY = -2147483646 as _;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HKEY__ {
+    pub unused: i32,
+}
+pub type HLOCAL = *mut core::ffi::c_void;
+pub type HMENU = *mut HMENU__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HMENU__ {
+    pub unused: i32,
+}
+pub type HMODULE = *mut HINSTANCE__;
+pub type HMONITOR = *mut HMONITOR__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HMONITOR__ {
+    pub unused: i32,
+}
+pub type HWINEVENTHOOK = *mut HWINEVENTHOOK__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HWINEVENTHOOK__ {
+    pub unused: i32,
+}
+pub type HWND = *mut HWND__;
+pub const HWND_NOTOPMOST: HWND = -2 as _;
+pub const HWND_TOP: HWND = 0 as _;
+pub const HWND_TOPMOST: HWND = -1 as _;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HWND__ {
+    pub unused: i32,
+}
 pub const ICC_STANDARD_CLASSES: i32 = 16384;
 pub const ICC_TAB_CLASSES: i32 = 8;
 pub const ICC_UPDOWN_CLASS: i32 = 16;
@@ -2129,7 +2155,7 @@ impl ID2D1Factory {
                 hwndrendertargetproperties,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -2175,7 +2201,7 @@ windows_core::imp::interface_hierarchy!(
     ID2D1RenderTarget
 );
 impl ID2D1HwndRenderTarget {
-    pub unsafe fn Resize(&self, pixelsize: *const D2D_SIZE_U) -> windows_core::HRESULT {
+    pub unsafe fn Resize(&self, pixelsize: *const D2D1_SIZE_U) -> windows_core::HRESULT {
         unsafe {
             (windows_core::Interface::vtable(self).Resize)(
                 windows_core::Interface::as_raw(self),
@@ -2190,7 +2216,7 @@ pub struct ID2D1HwndRenderTarget_Vtbl {
     CheckWindowState: usize,
     pub Resize: unsafe extern "system" fn(
         *mut core::ffi::c_void,
-        *const D2D_SIZE_U,
+        *const D2D1_SIZE_U,
     ) -> windows_core::HRESULT,
     GetHwnd: usize,
 }
@@ -2210,7 +2236,7 @@ windows_core::imp::interface_hierarchy!(ID2D1RenderTarget, windows_core::IUnknow
 impl ID2D1RenderTarget {
     pub unsafe fn CreateSolidColorBrush(
         &self,
-        color: *const D2D_COLOR_F,
+        color: *const D2D1_COLOR_F,
         brushproperties: Option<*const D2D1_BRUSH_PROPERTIES>,
     ) -> windows_core::Result<ID2D1SolidColorBrush> {
         unsafe {
@@ -2221,7 +2247,7 @@ impl ID2D1RenderTarget {
                 brushproperties.unwrap_or(core::mem::zeroed()) as _,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn DrawTextLayout<P1, P2>(
@@ -2252,7 +2278,7 @@ impl ID2D1RenderTarget {
             );
         }
     }
-    pub unsafe fn Clear(&self, clearcolor: Option<*const D2D_COLOR_F>) {
+    pub unsafe fn Clear(&self, clearcolor: Option<*const D2D1_COLOR_F>) {
         unsafe {
             (windows_core::Interface::vtable(self).Clear)(
                 windows_core::Interface::as_raw(self),
@@ -2280,7 +2306,7 @@ impl ID2D1RenderTarget {
             )
         }
     }
-    pub unsafe fn GetPixelSize(&self) -> D2D_SIZE_U {
+    pub unsafe fn GetPixelSize(&self) -> D2D1_SIZE_U {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).GetPixelSize)(
@@ -2300,7 +2326,7 @@ pub struct ID2D1RenderTarget_Vtbl {
     CreateBitmapBrush: usize,
     pub CreateSolidColorBrush: unsafe extern "system" fn(
         *mut core::ffi::c_void,
-        *const D2D_COLOR_F,
+        *const D2D1_COLOR_F,
         *const D2D1_BRUSH_PROPERTIES,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
@@ -2349,7 +2375,7 @@ pub struct ID2D1RenderTarget_Vtbl {
     RestoreDrawingState: usize,
     PushAxisAlignedClip: usize,
     PopAxisAlignedClip: usize,
-    pub Clear: unsafe extern "system" fn(*mut core::ffi::c_void, *const D2D_COLOR_F),
+    pub Clear: unsafe extern "system" fn(*mut core::ffi::c_void, *const D2D1_COLOR_F),
     pub BeginDraw: unsafe extern "system" fn(*mut core::ffi::c_void),
     pub EndDraw: unsafe extern "system" fn(
         *mut core::ffi::c_void,
@@ -2360,7 +2386,7 @@ pub struct ID2D1RenderTarget_Vtbl {
     SetDpi: usize,
     GetDpi: usize,
     GetSize: usize,
-    pub GetPixelSize: unsafe extern "system" fn(*mut core::ffi::c_void, *mut D2D_SIZE_U),
+    pub GetPixelSize: unsafe extern "system" fn(*mut core::ffi::c_void, *mut D2D1_SIZE_U),
     GetMaximumBitmapSize: usize,
     IsSupported: usize,
 }
@@ -2372,14 +2398,12 @@ windows_core::imp::define_interface!(
 );
 windows_core::imp::interface_hierarchy!(ID2D1Resource, windows_core::IUnknown);
 impl ID2D1Resource {
-    pub unsafe fn GetFactory(&self) -> windows_core::Result<ID2D1Factory> {
+    pub unsafe fn GetFactory(&self, factory: *mut Option<ID2D1Factory>) {
         unsafe {
-            let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).GetFactory)(
                 windows_core::Interface::as_raw(self),
-                &mut result__,
+                factory as _,
             );
-            windows_core::imp::Type::from_abi(result__)
         }
     }
 }
@@ -2431,7 +2455,7 @@ windows_core::imp::interface_hierarchy!(
     ID2D1Brush
 );
 impl ID2D1SolidColorBrush {
-    pub unsafe fn SetColor(&self, color: *const D2D_COLOR_F) {
+    pub unsafe fn SetColor(&self, color: *const D2D1_COLOR_F) {
         unsafe {
             (windows_core::Interface::vtable(self).SetColor)(
                 windows_core::Interface::as_raw(self),
@@ -2439,7 +2463,7 @@ impl ID2D1SolidColorBrush {
             );
         }
     }
-    pub unsafe fn GetColor(&self) -> D2D_COLOR_F {
+    pub unsafe fn GetColor(&self) -> D2D1_COLOR_F {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).GetColor)(
@@ -2453,13 +2477,13 @@ impl ID2D1SolidColorBrush {
 #[repr(C)]
 pub struct ID2D1SolidColorBrush_Vtbl {
     pub base__: ID2D1Brush_Vtbl,
-    pub SetColor: unsafe extern "system" fn(*mut core::ffi::c_void, *const D2D_COLOR_F),
-    pub GetColor: unsafe extern "system" fn(*mut core::ffi::c_void, *mut D2D_COLOR_F),
+    pub SetColor: unsafe extern "system" fn(*mut core::ffi::c_void, *const D2D1_COLOR_F),
+    pub GetColor: unsafe extern "system" fn(*mut core::ffi::c_void, *mut D2D1_COLOR_F),
 }
 impl windows_core::RuntimeName for ID2D1SolidColorBrush {}
 pub const IDCANCEL: i32 = 2;
-pub const IDC_ARROW: windows_core::PCWSTR = windows_core::PCWSTR(32512 as _);
-pub const IDI_APPLICATION: windows_core::PCWSTR = windows_core::PCWSTR(32512 as _);
+pub const IDC_ARROW: windows_core::PCSTR = windows_core::PCSTR(32512 as _);
+pub const IDI_APPLICATION: windows_core::PCSTR = windows_core::PCSTR(32512 as _);
 pub const IDOK: i32 = 1;
 windows_core::imp::define_interface!(
     IDWriteFactory,
@@ -2468,43 +2492,42 @@ windows_core::imp::define_interface!(
 );
 windows_core::imp::interface_hierarchy!(IDWriteFactory, windows_core::IUnknown);
 impl IDWriteFactory {
-    pub unsafe fn CreateTextFormat<P0, P1, P6>(
+    pub unsafe fn CreateTextFormat<P1>(
         &self,
-        fontfamilyname: P0,
+        fontfamilyname: *const WCHAR,
         fontcollection: P1,
         fontweight: DWRITE_FONT_WEIGHT,
         fontstyle: DWRITE_FONT_STYLE,
         fontstretch: DWRITE_FONT_STRETCH,
-        fontsize: f32,
-        localename: P6,
+        fontsize: FLOAT,
+        localename: *const WCHAR,
     ) -> windows_core::Result<IDWriteTextFormat>
     where
-        P0: windows_core::Param<windows_core::PCWSTR>,
         P1: windows_core::Param<IDWriteFontCollection>,
-        P6: windows_core::Param<windows_core::PCWSTR>,
     {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).CreateTextFormat)(
                 windows_core::Interface::as_raw(self),
-                fontfamilyname.param().abi(),
+                fontfamilyname,
                 fontcollection.param().abi(),
                 fontweight,
                 fontstyle,
                 fontstretch,
                 fontsize,
-                localename.param().abi(),
+                localename,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn CreateTextLayout<P2>(
         &self,
-        string: &[u16],
+        string: *const WCHAR,
+        stringlength: UINT32,
         textformat: P2,
-        maxwidth: f32,
-        maxheight: f32,
+        maxwidth: FLOAT,
+        maxheight: FLOAT,
     ) -> windows_core::Result<IDWriteTextLayout>
     where
         P2: windows_core::Param<IDWriteTextFormat>,
@@ -2513,14 +2536,14 @@ impl IDWriteFactory {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).CreateTextLayout)(
                 windows_core::Interface::as_raw(self),
-                string.as_ptr(),
-                string.len().try_into().unwrap(),
+                string,
+                stringlength,
                 textformat.param().abi(),
                 maxwidth,
                 maxheight,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -2541,24 +2564,24 @@ pub struct IDWriteFactory_Vtbl {
     UnregisterFontFileLoader: usize,
     pub CreateTextFormat: unsafe extern "system" fn(
         *mut core::ffi::c_void,
-        windows_core::PCWSTR,
+        *const WCHAR,
         *mut core::ffi::c_void,
         DWRITE_FONT_WEIGHT,
         DWRITE_FONT_STYLE,
         DWRITE_FONT_STRETCH,
-        f32,
-        windows_core::PCWSTR,
+        FLOAT,
+        *const WCHAR,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
     CreateTypography: usize,
     GetGdiInterop: usize,
     pub CreateTextLayout: unsafe extern "system" fn(
         *mut core::ffi::c_void,
-        *const u16,
-        u32,
+        *const WCHAR,
+        UINT32,
         *mut core::ffi::c_void,
-        f32,
-        f32,
+        FLOAT,
+        FLOAT,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
     CreateGdiCompatibleTextLayout: usize,
@@ -2755,6 +2778,7 @@ pub struct IDispatch_Vtbl {
     Invoke: usize,
 }
 impl windows_core::RuntimeName for IDispatch {}
+pub type IID = windows_core::GUID;
 windows_core::imp::define_interface!(
     IInvokeProvider,
     IInvokeProvider_Vtbl,
@@ -2774,7 +2798,7 @@ pub struct IInvokeProvider_Vtbl {
     pub Invoke: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 pub trait IInvokeProvider_Impl: windows_core::IUnknownImpl {
-    fn Invoke(&self) -> windows_core::Result<()>;
+    fn Invoke(&self) -> windows_core::HRESULT;
 }
 impl IInvokeProvider_Vtbl {
     pub const fn new<Identity: IInvokeProvider_Impl, const OFFSET: isize>() -> Self {
@@ -2784,7 +2808,7 @@ impl IInvokeProvider_Vtbl {
             unsafe {
                 let this: &Identity =
                     &*((this as *const *const ()).offset(OFFSET) as *const Identity);
-                IInvokeProvider_Impl::Invoke(this).into()
+                IInvokeProvider_Impl::Invoke(this)
             }
         }
         Self {
@@ -2801,13 +2825,13 @@ pub const IMAGE_ICON: i32 = 1;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct INITCOMMONCONTROLSEX {
-    pub dwSize: u32,
-    pub dwICC: u32,
+    pub dwSize: DWORD,
+    pub dwICC: DWORD,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct INPUT {
-    pub r#type: u32,
+    pub r#type: DWORD,
     pub Anonymous: INPUT_0,
 }
 impl Default for INPUT {
@@ -2828,24 +2852,24 @@ impl Default for INPUT_0 {
     }
 }
 pub const INPUT_KEYBOARD: i32 = 1;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct INTERNET_PORT(pub u16);
+pub type INT = i32;
+pub type INTERNET_PORT = u16;
+pub type INT_PTR = isize;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct IO_COUNTERS {
-    pub ReadOperationCount: u64,
-    pub WriteOperationCount: u64,
-    pub OtherOperationCount: u64,
-    pub ReadTransferCount: u64,
-    pub WriteTransferCount: u64,
-    pub OtherTransferCount: u64,
+    pub ReadOperationCount: ULONGLONG,
+    pub WriteOperationCount: ULONGLONG,
+    pub OtherOperationCount: ULONGLONG,
+    pub ReadTransferCount: ULONGLONG,
+    pub WriteTransferCount: ULONGLONG,
+    pub OtherTransferCount: ULONGLONG,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct IO_STATUS_BLOCK {
     pub Anonymous: IO_STATUS_BLOCK_0,
-    pub Information: usize,
+    pub Information: ULONG_PTR,
 }
 impl Default for IO_STATUS_BLOCK {
     fn default() -> Self {
@@ -2856,7 +2880,7 @@ impl Default for IO_STATUS_BLOCK {
 #[derive(Clone, Copy)]
 pub union IO_STATUS_BLOCK_0 {
     pub Status: windows_core::NTSTATUS,
-    pub Pointer: *mut core::ffi::c_void,
+    pub Pointer: PVOID,
 }
 impl Default for IO_STATUS_BLOCK_0 {
     fn default() -> Self {
@@ -2891,7 +2915,7 @@ impl IRawElementProviderSimple {
                 patternid,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn GetPropertyValue(&self, propertyid: PROPERTYID) -> windows_core::Result<VARIANT> {
@@ -2912,7 +2936,7 @@ impl IRawElementProviderSimple {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -2964,7 +2988,10 @@ impl IRawElementProviderSimple_Vtbl {
                         pretval.write(ok__);
                         windows_core::HRESULT(0)
                     }
-                    Err(err) => err.into(),
+                    Err(err) => {
+                        pretval.write_bytes(0, 1);
+                        err.into()
+                    }
                 }
             }
         }
@@ -2984,10 +3011,13 @@ impl IRawElementProviderSimple_Vtbl {
                     core::mem::transmute_copy(&patternid),
                 ) {
                     Ok(ok__) => {
-                        pretval.write(core::mem::transmute(ok__));
+                        pretval.cast::<windows_core::IUnknown>().write(ok__);
                         windows_core::HRESULT(0)
                     }
-                    Err(err) => err.into(),
+                    Err(err) => {
+                        pretval.write_bytes(0, 1);
+                        err.into()
+                    }
                 }
             }
         }
@@ -3007,10 +3037,13 @@ impl IRawElementProviderSimple_Vtbl {
                     core::mem::transmute_copy(&propertyid),
                 ) {
                     Ok(ok__) => {
-                        pretval.write(core::mem::transmute(ok__));
+                        pretval.cast::<VARIANT>().write(ok__);
                         windows_core::HRESULT(0)
                     }
-                    Err(err) => err.into(),
+                    Err(err) => {
+                        pretval.write_bytes(0, 1);
+                        err.into()
+                    }
                 }
             }
         }
@@ -3026,10 +3059,13 @@ impl IRawElementProviderSimple_Vtbl {
                     &*((this as *const *const ()).offset(OFFSET) as *const Identity);
                 match IRawElementProviderSimple_Impl::HostRawElementProvider(this) {
                     Ok(ok__) => {
-                        pretval.write(core::mem::transmute(ok__));
+                        pretval.cast::<IRawElementProviderSimple>().write(ok__);
                         windows_core::HRESULT(0)
                     }
-                    Err(err) => err.into(),
+                    Err(err) => {
+                        pretval.write_bytes(0, 1);
+                        err.into()
+                    }
                 }
             }
         }
@@ -3091,7 +3127,7 @@ impl IUIAutomation {
                 hwnd,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn ElementFromPoint(&self, pt: POINT) -> windows_core::Result<IUIAutomationElement> {
@@ -3102,7 +3138,7 @@ impl IUIAutomation {
                 pt,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn RawViewWalker(&self) -> windows_core::Result<IUIAutomationTreeWalker> {
@@ -3112,7 +3148,7 @@ impl IUIAutomation {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn CreateTrueCondition(&self) -> windows_core::Result<IUIAutomationCondition> {
@@ -3122,7 +3158,7 @@ impl IUIAutomation {
                 windows_core::Interface::as_raw(self),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -3250,7 +3286,7 @@ impl IUIAutomationElement {
                 condition.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn GetCurrentPattern(
@@ -3264,7 +3300,7 @@ impl IUIAutomationElement {
                 patternid,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn CurrentProcessId(&self) -> windows_core::Result<i32> {
@@ -3476,7 +3512,7 @@ impl IUIAutomationElementArray {
                 index,
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -3512,7 +3548,10 @@ impl IUIAutomationElementArray_Vtbl {
                         length.write(ok__);
                         windows_core::HRESULT(0)
                     }
-                    Err(err) => err.into(),
+                    Err(err) => {
+                        length.write_bytes(0, 1);
+                        err.into()
+                    }
                 }
             }
         }
@@ -3532,10 +3571,13 @@ impl IUIAutomationElementArray_Vtbl {
                     core::mem::transmute_copy(&index),
                 ) {
                     Ok(ok__) => {
-                        element.write(core::mem::transmute(ok__));
+                        element.cast::<IUIAutomationElement>().write(ok__);
                         windows_core::HRESULT(0)
                     }
-                    Err(err) => err.into(),
+                    Err(err) => {
+                        element.write_bytes(0, 1);
+                        err.into()
+                    }
                 }
             }
         }
@@ -3569,7 +3611,7 @@ pub struct IUIAutomationInvokePattern_Vtbl {
     pub Invoke: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 pub trait IUIAutomationInvokePattern_Impl: windows_core::IUnknownImpl {
-    fn Invoke(&self) -> windows_core::Result<()>;
+    fn Invoke(&self) -> windows_core::HRESULT;
 }
 impl IUIAutomationInvokePattern_Vtbl {
     pub const fn new<Identity: IUIAutomationInvokePattern_Impl, const OFFSET: isize>() -> Self {
@@ -3582,7 +3624,7 @@ impl IUIAutomationInvokePattern_Vtbl {
             unsafe {
                 let this: &Identity =
                     &*((this as *const *const ()).offset(OFFSET) as *const Identity);
-                IUIAutomationInvokePattern_Impl::Invoke(this).into()
+                IUIAutomationInvokePattern_Impl::Invoke(this)
             }
         }
         Self {
@@ -3616,7 +3658,7 @@ impl IUIAutomationTreeWalker {
                 element.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn GetFirstChildElement<P0>(
@@ -3633,7 +3675,7 @@ impl IUIAutomationTreeWalker {
                 element.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub unsafe fn GetNextSiblingElement<P0>(
@@ -3650,7 +3692,7 @@ impl IUIAutomationTreeWalker {
                 element.param().abi(),
                 &mut result__,
             )
-            .and_then(|| windows_core::imp::Type::from_abi(result__))
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
 }
@@ -3686,27 +3728,37 @@ pub struct IUIAutomationTreeWalker_Vtbl {
 impl windows_core::RuntimeName for IUIAutomationTreeWalker {}
 pub type JOBOBJECTINFOCLASS = i32;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy)]
 pub struct JOBOBJECT_BASIC_LIMIT_INFORMATION {
-    pub PerProcessUserTimeLimit: i64,
-    pub PerJobUserTimeLimit: i64,
-    pub LimitFlags: u32,
-    pub MinimumWorkingSetSize: usize,
-    pub MaximumWorkingSetSize: usize,
-    pub ActiveProcessLimit: u32,
-    pub Affinity: usize,
-    pub PriorityClass: u32,
-    pub SchedulingClass: u32,
+    pub PerProcessUserTimeLimit: LARGE_INTEGER,
+    pub PerJobUserTimeLimit: LARGE_INTEGER,
+    pub LimitFlags: DWORD,
+    pub MinimumWorkingSetSize: SIZE_T,
+    pub MaximumWorkingSetSize: SIZE_T,
+    pub ActiveProcessLimit: DWORD,
+    pub Affinity: ULONG_PTR,
+    pub PriorityClass: DWORD,
+    pub SchedulingClass: DWORD,
+}
+impl Default for JOBOBJECT_BASIC_LIMIT_INFORMATION {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy)]
 pub struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
     pub BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION,
     pub IoInfo: IO_COUNTERS,
-    pub ProcessMemoryLimit: usize,
-    pub JobMemoryLimit: usize,
-    pub PeakProcessMemoryUsed: usize,
-    pub PeakJobMemoryUsed: usize,
+    pub ProcessMemoryLimit: SIZE_T,
+    pub JobMemoryLimit: SIZE_T,
+    pub PeakProcessMemoryUsed: SIZE_T,
+    pub PeakJobMemoryUsed: SIZE_T,
+}
+impl Default for JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 pub const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: i32 = 8;
 pub const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: i32 = 8192;
@@ -3714,51 +3766,88 @@ pub const JobObjectExtendedLimitInformation: JOBOBJECTINFOCLASS = 9;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct KEYBDINPUT {
-    pub wVk: u16,
-    pub wScan: u16,
-    pub dwFlags: u32,
-    pub time: u32,
-    pub dwExtraInfo: usize,
+    pub wVk: WORD,
+    pub wScan: WORD,
+    pub dwFlags: DWORD,
+    pub time: DWORD,
+    pub dwExtraInfo: ULONG_PTR,
 }
 pub const KEYEVENTF_KEYUP: i32 = 2;
 pub const KEY_QUERY_VALUE: i32 = 1;
 pub const KEY_SET_VALUE: i32 = 2;
 pub const KF_FLAG_DEFAULT: KNOWN_FOLDER_FLAG = 0;
 pub type KNOWNFOLDERID = windows_core::GUID;
-pub type KNOWN_FOLDER_FLAG = u32;
+pub type KNOWN_FOLDER_FLAG = i32;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union LARGE_INTEGER {
+    pub Anonymous: LARGE_INTEGER_0,
+    pub u: LARGE_INTEGER_1,
+    pub QuadPart: LONGLONG,
+}
+impl Default for LARGE_INTEGER {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct LARGE_INTEGER_0 {
+    pub LowPart: DWORD,
+    pub HighPart: LONG,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct LARGE_INTEGER_1 {
+    pub LowPart: DWORD,
+    pub HighPart: LONG,
+}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LOGFONTW {
-    pub lfHeight: i32,
-    pub lfWidth: i32,
-    pub lfEscapement: i32,
-    pub lfOrientation: i32,
-    pub lfWeight: i32,
-    pub lfItalic: u8,
-    pub lfUnderline: u8,
-    pub lfStrikeOut: u8,
-    pub lfCharSet: u8,
-    pub lfOutPrecision: u8,
-    pub lfClipPrecision: u8,
-    pub lfQuality: u8,
-    pub lfPitchAndFamily: u8,
-    pub lfFaceName: [u16; 32],
+    pub lfHeight: LONG,
+    pub lfWidth: LONG,
+    pub lfEscapement: LONG,
+    pub lfOrientation: LONG,
+    pub lfWeight: LONG,
+    pub lfItalic: BYTE,
+    pub lfUnderline: BYTE,
+    pub lfStrikeOut: BYTE,
+    pub lfCharSet: BYTE,
+    pub lfOutPrecision: BYTE,
+    pub lfClipPrecision: BYTE,
+    pub lfQuality: BYTE,
+    pub lfPitchAndFamily: BYTE,
+    pub lfFaceName: [WCHAR; 32],
 }
 impl Default for LOGFONTW {
     fn default() -> Self {
         unsafe { core::mem::zeroed() }
     }
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct LPARAM(pub isize);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct LRESULT(pub isize);
+pub type LONG = i32;
+pub type LONGLONG = i64;
+pub type LONG_PTR = isize;
+pub type LPARAM = isize;
+pub type LPCVOID = *const core::ffi::c_void;
+pub type LPDWORD = *mut u32;
+pub type LPFILETIME = *mut FILETIME;
+pub type LPINPUT = *mut INPUT;
+pub type LPMONITORINFO = *mut MONITORINFO;
+pub type LPMSG = *mut MSG;
+pub type LPOVERLAPPED = *mut OVERLAPPED;
+pub type LPPOINT = *mut POINT;
+pub type LPRECT = *mut RECT;
+pub type LPSECURITY_ATTRIBUTES = *mut SECURITY_ATTRIBUTES;
+pub type LPSYSTEMTIME = *mut SYSTEMTIME;
+pub type LPSYSTEM_INFO = *mut SYSTEM_INFO;
+pub type LPTHREADENTRY32 = *mut THREADENTRY32;
+pub type LPTPMPARAMS = *mut TPMPARAMS;
+pub type LPUNKNOWN = windows_core::IUnknown;
+pub type LPVOID = *mut core::ffi::c_void;
+pub type LRESULT = isize;
 pub const LR_SHARED: i32 = 32768;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct LSTATUS(pub i32);
+pub type LSTATUS = i32;
 pub const MA_NOACTIVATE: i32 = 3;
 pub const MB_ICONERROR: i32 = 16;
 pub const MB_ICONQUESTION: i32 = 32;
@@ -3768,33 +3857,38 @@ pub const MF_STRING: i32 = 0;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MONITORINFO {
-    pub cbSize: u32,
+    pub cbSize: DWORD,
     pub rcMonitor: RECT,
     pub rcWork: RECT,
-    pub dwFlags: u32,
+    pub dwFlags: DWORD,
 }
 pub const MONITOR_DEFAULTTONULL: i32 = 0;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MOUSEINPUT {
-    pub dx: i32,
-    pub dy: i32,
-    pub mouseData: u32,
-    pub dwFlags: u32,
-    pub time: u32,
-    pub dwExtraInfo: usize,
+    pub dx: LONG,
+    pub dy: LONG,
+    pub mouseData: DWORD,
+    pub dwFlags: DWORD,
+    pub time: DWORD,
+    pub dwExtraInfo: ULONG_PTR,
 }
 pub const MOVEFILE_REPLACE_EXISTING: i32 = 1;
 pub const MOVEFILE_WRITE_THROUGH: i32 = 8;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MSG {
     pub hwnd: HWND,
-    pub message: u32,
+    pub message: UINT,
     pub wParam: WPARAM,
     pub lParam: LPARAM,
-    pub time: u32,
+    pub time: DWORD,
     pub pt: POINT,
+}
+impl Default for MSG {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 pub const NIF_ICON: i32 = 2;
 pub const NIF_INFO: i32 = 16;
@@ -3812,16 +3906,21 @@ pub const NIN_POPUPCLOSE: i32 = 1031;
 pub const NIN_POPUPOPEN: i32 = 1030;
 pub const NIN_SELECT: i32 = 1024;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NMHDR {
     pub hwndFrom: HWND,
-    pub idFrom: usize,
-    pub code: u32,
+    pub idFrom: UINT_PTR,
+    pub code: UINT,
+}
+impl Default for NMHDR {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct NONCLIENTMETRICSW {
-    pub cbSize: u32,
+    pub cbSize: UINT,
     pub iBorderWidth: i32,
     pub iScrollWidth: i32,
     pub iScrollHeight: i32,
@@ -3842,19 +3941,19 @@ pub struct NONCLIENTMETRICSW {
 #[cfg(target_arch = "x86")]
 #[derive(Clone, Copy)]
 pub struct NOTIFYICONDATAW {
-    pub cbSize: u32,
+    pub cbSize: DWORD,
     pub hWnd: HWND,
-    pub uID: u32,
-    pub uFlags: u32,
-    pub uCallbackMessage: u32,
+    pub uID: UINT,
+    pub uFlags: UINT,
+    pub uCallbackMessage: UINT,
     pub hIcon: HICON,
-    pub szTip: [u16; 128],
-    pub dwState: u32,
-    pub dwStateMask: u32,
-    pub szInfo: [u16; 256],
+    pub szTip: [WCHAR; 128],
+    pub dwState: DWORD,
+    pub dwStateMask: DWORD,
+    pub szInfo: [WCHAR; 256],
     pub Anonymous: NOTIFYICONDATAW_0,
-    pub szInfoTitle: [u16; 64],
-    pub dwInfoFlags: u32,
+    pub szInfoTitle: [WCHAR; 64],
+    pub dwInfoFlags: DWORD,
     pub guidItem: windows_core::GUID,
     pub hBalloonIcon: HICON,
 }
@@ -3868,8 +3967,8 @@ impl Default for NOTIFYICONDATAW {
 #[cfg(target_arch = "x86")]
 #[derive(Clone, Copy)]
 pub union NOTIFYICONDATAW_0 {
-    pub uTimeout: u32,
-    pub uVersion: u32,
+    pub uTimeout: UINT,
+    pub uVersion: UINT,
 }
 #[cfg(target_arch = "x86")]
 impl Default for NOTIFYICONDATAW_0 {
@@ -3885,19 +3984,19 @@ impl Default for NOTIFYICONDATAW_0 {
 ))]
 #[derive(Clone, Copy)]
 pub struct NOTIFYICONDATAW {
-    pub cbSize: u32,
+    pub cbSize: DWORD,
     pub hWnd: HWND,
-    pub uID: u32,
-    pub uFlags: u32,
-    pub uCallbackMessage: u32,
+    pub uID: UINT,
+    pub uFlags: UINT,
+    pub uCallbackMessage: UINT,
     pub hIcon: HICON,
-    pub szTip: [u16; 128],
-    pub dwState: u32,
-    pub dwStateMask: u32,
-    pub szInfo: [u16; 256],
+    pub szTip: [WCHAR; 128],
+    pub dwState: DWORD,
+    pub dwStateMask: DWORD,
+    pub szInfo: [WCHAR; 256],
     pub Anonymous: NOTIFYICONDATAW_0,
-    pub szInfoTitle: [u16; 64],
-    pub dwInfoFlags: u32,
+    pub szInfoTitle: [WCHAR; 64],
+    pub dwInfoFlags: DWORD,
     pub guidItem: windows_core::GUID,
     pub hBalloonIcon: HICON,
 }
@@ -3919,8 +4018,8 @@ impl Default for NOTIFYICONDATAW {
 ))]
 #[derive(Clone, Copy)]
 pub union NOTIFYICONDATAW_0 {
-    pub uTimeout: u32,
-    pub uVersion: u32,
+    pub uTimeout: UINT,
+    pub uVersion: UINT,
 }
 #[cfg(any(
     target_arch = "aarch64",
@@ -3935,23 +4034,28 @@ impl Default for NOTIFYICONDATAW_0 {
 pub const NOTIFYICON_VERSION_4: i32 = 4;
 pub const NOTIFY_FOR_THIS_SESSION: i32 = 0;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OBJECT_ATTRIBUTES {
-    pub Length: u32,
+    pub Length: ULONG,
     pub RootDirectory: HANDLE,
     pub ObjectName: PUNICODE_STRING,
-    pub Attributes: u32,
-    pub SecurityDescriptor: *mut core::ffi::c_void,
-    pub SecurityQualityOfService: *mut core::ffi::c_void,
+    pub Attributes: ULONG,
+    pub SecurityDescriptor: PVOID,
+    pub SecurityQualityOfService: PVOID,
 }
-pub const OBJID_CLIENT: i32 = -4;
-pub const OBJID_WINDOW: i32 = 0;
+impl Default for OBJECT_ATTRIBUTES {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+pub const OBJID_CLIENT: LONG = 0xFFFFFFFC_u32 as _;
+pub const OBJID_WINDOW: LONG = 0x0_u32 as _;
 pub const OBJ_CASE_INSENSITIVE: i32 = 64;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct OVERLAPPED {
-    pub Internal: usize,
-    pub InternalHigh: usize,
+    pub Internal: ULONG_PTR,
+    pub InternalHigh: ULONG_PTR,
     pub Anonymous: OVERLAPPED_0,
     pub hEvent: HANDLE,
 }
@@ -3964,7 +4068,7 @@ impl Default for OVERLAPPED {
 #[derive(Clone, Copy)]
 pub union OVERLAPPED_0 {
     pub Anonymous: OVERLAPPED_0_0,
-    pub Pointer: *mut core::ffi::c_void,
+    pub Pointer: PVOID,
 }
 impl Default for OVERLAPPED_0 {
     fn default() -> Self {
@@ -3974,65 +4078,69 @@ impl Default for OVERLAPPED_0 {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct OVERLAPPED_0_0 {
-    pub Offset: u32,
-    pub OffsetHigh: u32,
+    pub Offset: DWORD,
+    pub OffsetHigh: DWORD,
 }
 pub const OWNER_SECURITY_INFORMATION: i32 = 1;
 pub type PACL = *mut ACL;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct PATTERNID(pub i32);
+pub type PATTERNID = i32;
 pub const PBT_APMRESUMEAUTOMATIC: i32 = 18;
 pub const PBT_APMRESUMESUSPEND: i32 = 7;
 pub const PBT_APMSUSPEND: i32 = 4;
+pub type PDWORD = *mut u32;
+pub type PDWORD_PTR = *mut ULONG_PTR;
+pub type PHANDLE = *mut *mut core::ffi::c_void;
+pub type PHKEY = *mut *mut HKEY__;
+pub type PIO_STATUS_BLOCK = *mut IO_STATUS_BLOCK;
+pub type PLARGE_INTEGER = *mut LARGE_INTEGER;
 pub const PM_REMOVE: i32 = 1;
+pub type PNOTIFYICONDATAW = *mut NOTIFYICONDATAW;
+pub type POBJECT_ATTRIBUTES = *mut OBJECT_ATTRIBUTES;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct POINT {
-    pub x: i32,
-    pub y: i32,
+    pub x: LONG,
+    pub y: LONG,
 }
+pub type PPROCESS_MEMORY_COUNTERS = *mut PROCESS_MEMORY_COUNTERS;
 pub const PROCESSOR_ARCHITECTURE_AMD64: i32 = 9;
 pub const PROCESSOR_ARCHITECTURE_ARM64: i32 = 12;
 pub const PROCESSOR_ARCHITECTURE_INTEL: i32 = 0;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PROCESS_MEMORY_COUNTERS {
-    pub cb: u32,
-    pub PageFaultCount: u32,
-    pub PeakWorkingSetSize: usize,
-    pub WorkingSetSize: usize,
-    pub QuotaPeakPagedPoolUsage: usize,
-    pub QuotaPagedPoolUsage: usize,
-    pub QuotaPeakNonPagedPoolUsage: usize,
-    pub QuotaNonPagedPoolUsage: usize,
-    pub PagefileUsage: usize,
-    pub PeakPagefileUsage: usize,
+    pub cb: DWORD,
+    pub PageFaultCount: DWORD,
+    pub PeakWorkingSetSize: SIZE_T,
+    pub WorkingSetSize: SIZE_T,
+    pub QuotaPeakPagedPoolUsage: SIZE_T,
+    pub QuotaPagedPoolUsage: SIZE_T,
+    pub QuotaPeakNonPagedPoolUsage: SIZE_T,
+    pub QuotaNonPagedPoolUsage: SIZE_T,
+    pub PagefileUsage: SIZE_T,
+    pub PeakPagefileUsage: SIZE_T,
 }
 pub const PROCESS_QUERY_LIMITED_INFORMATION: i32 = 4096;
 pub const PROCESS_SUSPEND_RESUME: i32 = 2048;
 pub const PROCESS_TERMINATE: i32 = 1;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct PROPERTYID(pub i32);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct PSECURITY_DESCRIPTOR(pub *mut core::ffi::c_void);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct PSID(pub *mut core::ffi::c_void);
+pub type PROPERTYID = i32;
+pub type PSECURITY_DESCRIPTOR = *mut core::ffi::c_void;
+pub type PSID = *mut core::ffi::c_void;
+pub type PSID_NAME_USE = *mut SID_NAME_USE;
+pub type PUINT = *mut u32;
 pub type PUNICODE_STRING = *mut UNICODE_STRING;
-pub type ProviderOptions = u32;
+pub type PVOID = *mut core::ffi::c_void;
+pub type ProviderOptions = i32;
 pub const ProviderOptions_ServerSideProvider: ProviderOptions = 2;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RECT {
-    pub left: i32,
-    pub top: i32,
-    pub right: i32,
-    pub bottom: i32,
+    pub left: LONG,
+    pub top: LONG,
+    pub right: LONG,
+    pub bottom: LONG,
 }
-pub type REGSAM = ACCESS_MASK;
+pub type REGSAM = u32;
 pub const REG_BINARY: u32 = 3;
 pub const REG_EXPAND_SZ: u32 = 2;
 pub const REG_SZ: u32 = 1;
@@ -4040,14 +4148,14 @@ pub const RRF_NOEXPAND: i32 = 268435456;
 pub const RRF_RT_ANY: i32 = 65535;
 pub const RRF_RT_REG_DWORD: i32 = 16;
 pub const RRF_RT_REG_SZ: i32 = 2;
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(C, packed(8))]
+#[derive(Clone, Copy)]
 pub struct SAFEARRAY {
-    pub cDims: u16,
-    pub fFeatures: u16,
-    pub cbElements: u32,
-    pub cLocks: u32,
-    pub pvData: *mut core::ffi::c_void,
+    pub cDims: USHORT,
+    pub fFeatures: USHORT,
+    pub cbElements: ULONG,
+    pub cLocks: ULONG,
+    pub pvData: PVOID,
     pub rgsabound: [SAFEARRAYBOUND; 1],
 }
 impl Default for SAFEARRAY {
@@ -4055,43 +4163,51 @@ impl Default for SAFEARRAY {
         unsafe { core::mem::zeroed() }
     }
 }
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(C, packed(8))]
+#[derive(Clone, Copy, Default)]
 pub struct SAFEARRAYBOUND {
-    pub cElements: u32,
-    pub lLbound: i32,
+    pub cElements: ULONG,
+    pub lLbound: LONG,
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct SCODE(pub i32);
+pub type SCODE = i32;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SECURITY_ATTRIBUTES {
-    pub nLength: u32,
-    pub lpSecurityDescriptor: *mut core::ffi::c_void,
+    pub nLength: DWORD,
+    pub lpSecurityDescriptor: LPVOID,
     pub bInheritHandle: windows_core::BOOL,
 }
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct SECURITY_INFORMATION(pub u32);
+impl Default for SECURITY_ATTRIBUTES {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+pub type SECURITY_INFORMATION = u32;
 pub const SE_FILE_OBJECT: SE_OBJECT_TYPE = 1;
 pub type SE_OBJECT_TYPE = i32;
 pub const SHCNE_ASSOCCHANGED: i32 = 134217728;
 pub const SHCNF_IDLIST: i32 = 0;
+pub type SHORT = i16;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SID_AND_ATTRIBUTES {
     pub Sid: PSID,
-    pub Attributes: u32,
+    pub Attributes: DWORD,
+}
+impl Default for SID_AND_ATTRIBUTES {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
 }
 pub type SID_NAME_USE = i32;
+pub type SIZE_T = usize;
 pub const SMTO_ABORTIFHUNG: i32 = 2;
 pub const SM_CXSMICON: i32 = 49;
 pub const SM_CYSMICON: i32 = 50;
 pub const SPI_GETHIGHCONTRAST: i32 = 66;
 pub const SPI_GETNONCLIENTMETRICS: i32 = 41;
 pub const SPI_SETWORKAREA: i32 = 47;
-pub const STILL_ACTIVE: i32 = 259;
+pub const STILL_ACTIVE: windows_core::NTSTATUS = windows_core::NTSTATUS(0x103_u32 as _);
 pub const SWP_NOACTIVATE: i32 = 16;
 pub const SWP_NOMOVE: i32 = 2;
 pub const SWP_NOSIZE: i32 = 1;
@@ -4107,28 +4223,28 @@ pub const SYNCHRONIZE: i32 = 1048576;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct SYSTEMTIME {
-    pub wYear: u16,
-    pub wMonth: u16,
-    pub wDayOfWeek: u16,
-    pub wDay: u16,
-    pub wHour: u16,
-    pub wMinute: u16,
-    pub wSecond: u16,
-    pub wMilliseconds: u16,
+    pub wYear: WORD,
+    pub wMonth: WORD,
+    pub wDayOfWeek: WORD,
+    pub wDay: WORD,
+    pub wHour: WORD,
+    pub wMinute: WORD,
+    pub wSecond: WORD,
+    pub wMilliseconds: WORD,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SYSTEM_INFO {
     pub Anonymous: SYSTEM_INFO_0,
-    pub dwPageSize: u32,
-    pub lpMinimumApplicationAddress: *mut core::ffi::c_void,
-    pub lpMaximumApplicationAddress: *mut core::ffi::c_void,
-    pub dwActiveProcessorMask: usize,
-    pub dwNumberOfProcessors: u32,
-    pub dwProcessorType: u32,
-    pub dwAllocationGranularity: u32,
-    pub wProcessorLevel: u16,
-    pub wProcessorRevision: u16,
+    pub dwPageSize: DWORD,
+    pub lpMinimumApplicationAddress: LPVOID,
+    pub lpMaximumApplicationAddress: LPVOID,
+    pub dwActiveProcessorMask: DWORD_PTR,
+    pub dwNumberOfProcessors: DWORD,
+    pub dwProcessorType: DWORD,
+    pub dwAllocationGranularity: DWORD,
+    pub wProcessorLevel: WORD,
+    pub wProcessorRevision: WORD,
 }
 impl Default for SYSTEM_INFO {
     fn default() -> Self {
@@ -4138,7 +4254,7 @@ impl Default for SYSTEM_INFO {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union SYSTEM_INFO_0 {
-    pub dwOemId: u32,
+    pub dwOemId: DWORD,
     pub Anonymous: SYSTEM_INFO_0_0,
 }
 impl Default for SYSTEM_INFO_0 {
@@ -4149,17 +4265,17 @@ impl Default for SYSTEM_INFO_0 {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct SYSTEM_INFO_0_0 {
-    pub wProcessorArchitecture: u16,
-    pub wReserved: u16,
+    pub wProcessorArchitecture: WORD,
+    pub wReserved: WORD,
 }
 pub const S_OK: windows_core::HRESULT = windows_core::HRESULT(0x0_u32 as _);
 pub const TCIF_TEXT: i32 = 1;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TCITEMW {
-    pub mask: u32,
-    pub dwState: u32,
-    pub dwStateMask: u32,
+    pub mask: UINT,
+    pub dwState: DWORD,
+    pub dwStateMask: DWORD,
     pub pszText: windows_core::PWSTR,
     pub cchTextMax: i32,
     pub iImage: i32,
@@ -4173,26 +4289,26 @@ pub const TH32CS_SNAPTHREAD: i32 = 4;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct THREADENTRY32 {
-    pub dwSize: u32,
-    pub cntUsage: u32,
-    pub th32ThreadID: u32,
-    pub th32OwnerProcessID: u32,
-    pub tpBasePri: i32,
-    pub tpDeltaPri: i32,
-    pub dwFlags: u32,
+    pub dwSize: DWORD,
+    pub cntUsage: DWORD,
+    pub th32ThreadID: DWORD,
+    pub th32OwnerProcessID: DWORD,
+    pub tpBasePri: LONG,
+    pub tpDeltaPri: LONG,
+    pub dwFlags: DWORD,
 }
 pub type TIMERPROC =
-    Option<unsafe extern "system" fn(param0: HWND, param1: u32, param2: usize, param3: u32)>;
+    Option<unsafe extern "system" fn(param0: HWND, param1: UINT, param2: UINT_PTR, param3: DWORD)>;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TIME_ZONE_INFORMATION {
-    pub Bias: i32,
-    pub StandardName: [u16; 32],
+    pub Bias: LONG,
+    pub StandardName: [WCHAR; 32],
     pub StandardDate: SYSTEMTIME,
-    pub StandardBias: i32,
-    pub DaylightName: [u16; 32],
+    pub StandardBias: LONG,
+    pub DaylightName: [WCHAR; 32],
     pub DaylightDate: SYSTEMTIME,
-    pub DaylightBias: i32,
+    pub DaylightBias: LONG,
 }
 impl Default for TIME_ZONE_INFORMATION {
     fn default() -> Self {
@@ -4209,7 +4325,7 @@ pub struct TOKEN_USER {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TPMPARAMS {
-    pub cbSize: u32,
+    pub cbSize: UINT,
     pub rcExclude: RECT,
 }
 pub const TPM_BOTTOMALIGN: i32 = 32;
@@ -4220,137 +4336,27 @@ pub type TreeScope = i32;
 pub const TreeScope_Children: TreeScope = 2;
 pub const UDM_SETBUDDY: i32 = 1129;
 pub const UDM_SETRANGE32: i32 = 1135;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct UIA_HWND(pub *mut core::ffi::c_void);
+pub type UIA_HWND = *mut core::ffi::c_void;
+pub type UINT = u32;
+pub type UINT32 = u32;
+pub type UINT_PTR = usize;
+pub type ULONG = u32;
+pub type ULONGLONG = u64;
+pub type ULONG_PTR = usize;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct UNICODE_STRING {
-    pub Length: u16,
-    pub MaximumLength: u16,
+    pub Length: USHORT,
+    pub MaximumLength: USHORT,
     pub Buffer: windows_core::PWSTR,
 }
+pub type USHORT = u16;
 pub type VARENUM = i32;
-#[repr(C)]
-pub struct VARIANT {
-    pub Anonymous: VARIANT_0,
-}
-impl Clone for VARIANT {
-    fn clone(&self) -> Self {
-        unsafe { core::mem::transmute_copy(self) }
-    }
-}
-impl Default for VARIANT {
-    fn default() -> Self {
-        unsafe { core::mem::zeroed() }
-    }
-}
-#[repr(C)]
-pub union VARIANT_0 {
-    pub Anonymous: core::mem::ManuallyDrop<VARIANT_0_0>,
-    pub decVal: DECIMAL,
-}
-impl Clone for VARIANT_0 {
-    fn clone(&self) -> Self {
-        unsafe { core::mem::transmute_copy(self) }
-    }
-}
-impl Default for VARIANT_0 {
-    fn default() -> Self {
-        unsafe { core::mem::zeroed() }
-    }
-}
-#[repr(C)]
-pub struct VARIANT_0_0 {
-    pub vt: VARTYPE,
-    pub wReserved1: u16,
-    pub wReserved2: u16,
-    pub wReserved3: u16,
-    pub Anonymous: VARIANT_0_0_0,
-}
-impl Clone for VARIANT_0_0 {
-    fn clone(&self) -> Self {
-        unsafe { core::mem::transmute_copy(self) }
-    }
-}
-impl Default for VARIANT_0_0 {
-    fn default() -> Self {
-        unsafe { core::mem::zeroed() }
-    }
-}
-#[repr(C)]
-pub union VARIANT_0_0_0 {
-    pub llVal: i64,
-    pub lVal: i32,
-    pub bVal: u8,
-    pub iVal: i16,
-    pub fltVal: f32,
-    pub dblVal: f64,
-    pub boolVal: VARIANT_BOOL,
-    pub __OBSOLETE__VARIANT_BOOL: VARIANT_BOOL,
-    pub scode: SCODE,
-    pub cyVal: CY,
-    pub date: f64,
-    pub bstrVal: core::mem::ManuallyDrop<windows_core::BSTR>,
-    pub punkVal: core::mem::ManuallyDrop<Option<windows_core::IUnknown>>,
-    pub pdispVal: core::mem::ManuallyDrop<Option<IDispatch>>,
-    pub parray: *mut SAFEARRAY,
-    pub pbVal: *mut u8,
-    pub piVal: *mut i16,
-    pub plVal: *mut i32,
-    pub pllVal: *mut i64,
-    pub pfltVal: *mut f32,
-    pub pdblVal: *mut f64,
-    pub pboolVal: *mut VARIANT_BOOL,
-    pub __OBSOLETE__VARIANT_PBOOL: *mut VARIANT_BOOL,
-    pub pscode: *mut SCODE,
-    pub pcyVal: *mut CY,
-    pub pdate: *mut f64,
-    pub pbstrVal: *mut windows_core::BSTR,
-    pub ppunkVal: *mut Option<windows_core::IUnknown>,
-    pub ppdispVal: *mut Option<IDispatch>,
-    pub pparray: *mut *mut SAFEARRAY,
-    pub pvarVal: *mut VARIANT,
-    pub byref: *mut core::ffi::c_void,
-    pub cVal: i8,
-    pub uiVal: u16,
-    pub ulVal: u32,
-    pub ullVal: u64,
-    pub intVal: i32,
-    pub uintVal: u32,
-    pub pdecVal: *mut DECIMAL,
-    pub pcVal: *mut i8,
-    pub puiVal: *mut u16,
-    pub pulVal: *mut u32,
-    pub pullVal: *mut u64,
-    pub pintVal: *mut i32,
-    pub puintVal: *mut u32,
-    pub Anonymous: core::mem::ManuallyDrop<VARIANT_0_0_0_0>,
-}
-impl Clone for VARIANT_0_0_0 {
-    fn clone(&self) -> Self {
-        unsafe { core::mem::transmute_copy(self) }
-    }
-}
-impl Default for VARIANT_0_0_0 {
-    fn default() -> Self {
-        unsafe { core::mem::zeroed() }
-    }
-}
-#[repr(C)]
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct VARIANT_0_0_0_0 {
-    pub pvRecord: *mut core::ffi::c_void,
-    pub pRecInfo: core::mem::ManuallyDrop<Option<IRecordInfo>>,
-}
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct VARIANT_BOOL(pub i16);
-pub const VARIANT_FALSE: VARIANT_BOOL = VARIANT_BOOL(0);
-pub const VARIANT_TRUE: VARIANT_BOOL = VARIANT_BOOL(-1);
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct VARTYPE(pub u16);
+pub type VARIANT = tagVARIANT;
+pub type VARIANT_BOOL = i16;
+pub const VARIANT_FALSE: VARIANT_BOOL = 0;
+pub const VARIANT_TRUE: VARIANT_BOOL = -1;
+pub type VARTYPE = u16;
 pub const VK_CONTROL: i32 = 17;
 pub const VK_LWIN: i32 = 91;
 pub const VK_MENU: i32 = 18;
@@ -4362,30 +4368,31 @@ pub const VK_TAB: i32 = 9;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct VS_FIXEDFILEINFO {
-    pub dwSignature: u32,
-    pub dwStrucVersion: u32,
-    pub dwFileVersionMS: u32,
-    pub dwFileVersionLS: u32,
-    pub dwProductVersionMS: u32,
-    pub dwProductVersionLS: u32,
-    pub dwFileFlagsMask: u32,
-    pub dwFileFlags: u32,
-    pub dwFileOS: u32,
-    pub dwFileType: u32,
-    pub dwFileSubtype: u32,
-    pub dwFileDateMS: u32,
-    pub dwFileDateLS: u32,
+    pub dwSignature: DWORD,
+    pub dwStrucVersion: DWORD,
+    pub dwFileVersionMS: DWORD,
+    pub dwFileVersionLS: DWORD,
+    pub dwProductVersionMS: DWORD,
+    pub dwProductVersionLS: DWORD,
+    pub dwFileFlagsMask: DWORD,
+    pub dwFileFlags: DWORD,
+    pub dwFileOS: DWORD,
+    pub dwFileType: DWORD,
+    pub dwFileSubtype: DWORD,
+    pub dwFileDateMS: DWORD,
+    pub dwFileDateLS: DWORD,
 }
 pub const VT_BOOL: VARENUM = 11;
 pub const VT_BSTR: VARENUM = 8;
 pub const VT_EMPTY: VARENUM = 0;
 pub const VT_I4: VARENUM = 3;
+pub type WCHAR = u16;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct WINDOWPLACEMENT {
-    pub length: u32,
-    pub flags: u32,
-    pub showCmd: u32,
+    pub length: UINT,
+    pub flags: UINT,
+    pub showCmd: UINT,
     pub ptMinPosition: POINT,
     pub ptMaxPosition: POINT,
     pub rcNormalPosition: RECT,
@@ -4393,12 +4400,12 @@ pub struct WINDOWPLACEMENT {
 pub type WINEVENTPROC = Option<
     unsafe extern "system" fn(
         hwineventhook: HWINEVENTHOOK,
-        event: u32,
+        event: DWORD,
         hwnd: HWND,
-        idobject: i32,
-        idchild: i32,
-        ideventthread: u32,
-        dwmseventtime: u32,
+        idobject: LONG,
+        idchild: LONG,
+        ideventthread: DWORD,
+        dwmseventtime: DWORD,
     ),
 >;
 pub const WINEVENT_OUTOFCONTEXT: i32 = 0;
@@ -4424,10 +4431,10 @@ pub const WINHTTP_QUERY_STATUS_CODE: i32 = 19;
 pub type WINHTTP_STATUS_CALLBACK = Option<
     unsafe extern "system" fn(
         hinternet: HINTERNET,
-        dwcontext: usize,
-        dwinternetstatus: u32,
-        lpvstatusinformation: *mut core::ffi::c_void,
-        dwstatusinformationlength: u32,
+        dwcontext: DWORD_PTR,
+        dwinternetstatus: DWORD,
+        lpvstatusinformation: LPVOID,
+        dwstatusinformationlength: DWORD,
     ),
 >;
 pub const WM_APP: i32 = 32768;
@@ -4466,9 +4473,9 @@ pub const WM_TIMECHANGE: i32 = 30;
 pub const WM_TIMER: i32 = 275;
 pub const WM_WTSSESSION_CHANGE: i32 = 689;
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct WNDCLASSW {
-    pub style: u32,
+    pub style: UINT,
     pub lpfnWndProc: WNDPROC,
     pub cbClsExtra: i32,
     pub cbWndExtra: i32,
@@ -4479,17 +4486,142 @@ pub struct WNDCLASSW {
     pub lpszMenuName: windows_core::PCWSTR,
     pub lpszClassName: windows_core::PCWSTR,
 }
+impl Default for WNDCLASSW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
 pub type WNDENUMPROC =
     Option<unsafe extern "system" fn(param0: HWND, param1: LPARAM) -> windows_core::BOOL>;
 pub type WNDPROC = Option<
-    unsafe extern "system" fn(param0: HWND, param1: u32, param2: WPARAM, param3: LPARAM) -> LRESULT,
+    unsafe extern "system" fn(
+        param0: HWND,
+        param1: UINT,
+        param2: WPARAM,
+        param3: LPARAM,
+    ) -> LRESULT,
 >;
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct WPARAM(pub usize);
+pub type WORD = u16;
+pub type WPARAM = usize;
 pub const WS_EX_NOACTIVATE: i32 = 134217728;
 pub const WS_EX_TOOLWINDOW: i32 = 128;
 pub const WS_EX_TOPMOST: i32 = 8;
 pub const WS_OVERLAPPED: i32 = 0;
 pub const WS_POPUP: u32 = 2147483648;
 pub const WS_VISIBLE: i32 = 268435456;
+#[repr(C, packed(8))]
+pub struct tagVARIANT {
+    pub Anonymous: tagVARIANT_0,
+}
+impl Clone for tagVARIANT {
+    fn clone(&self) -> Self {
+        unsafe { core::mem::transmute_copy(self) }
+    }
+}
+impl Default for tagVARIANT {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C, packed(8))]
+pub union tagVARIANT_0 {
+    pub Anonymous: core::mem::ManuallyDrop<tagVARIANT_0_0>,
+    pub decVal: DECIMAL,
+}
+impl Clone for tagVARIANT_0 {
+    fn clone(&self) -> Self {
+        unsafe { core::mem::transmute_copy(self) }
+    }
+}
+impl Default for tagVARIANT_0 {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C, packed(8))]
+pub struct tagVARIANT_0_0 {
+    pub vt: VARTYPE,
+    pub wReserved1: WORD,
+    pub wReserved2: WORD,
+    pub wReserved3: WORD,
+    pub Anonymous: tagVARIANT_0_0_0,
+}
+impl Clone for tagVARIANT_0_0 {
+    fn clone(&self) -> Self {
+        unsafe { core::mem::transmute_copy(self) }
+    }
+}
+impl Default for tagVARIANT_0_0 {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C, packed(8))]
+pub union tagVARIANT_0_0_0 {
+    pub llVal: LONGLONG,
+    pub lVal: LONG,
+    pub bVal: BYTE,
+    pub iVal: SHORT,
+    pub fltVal: FLOAT,
+    pub dblVal: DOUBLE,
+    pub boolVal: VARIANT_BOOL,
+    pub __OBSOLETE__VARIANT_BOOL: VARIANT_BOOL,
+    pub scode: SCODE,
+    pub cyVal: CY,
+    pub date: DATE,
+    pub bstrVal: core::mem::ManuallyDrop<windows_core::BSTR>,
+    pub punkVal: core::mem::ManuallyDrop<Option<windows_core::IUnknown>>,
+    pub pdispVal: core::mem::ManuallyDrop<Option<IDispatch>>,
+    pub parray: *mut SAFEARRAY,
+    pub pbVal: *mut BYTE,
+    pub piVal: *mut SHORT,
+    pub plVal: *mut LONG,
+    pub pllVal: *mut LONGLONG,
+    pub pfltVal: *mut FLOAT,
+    pub pdblVal: *mut DOUBLE,
+    pub pboolVal: *mut VARIANT_BOOL,
+    pub __OBSOLETE__VARIANT_PBOOL: *mut VARIANT_BOOL,
+    pub pscode: *mut SCODE,
+    pub pcyVal: *mut CY,
+    pub pdate: *mut DATE,
+    pub pbstrVal: *mut windows_core::BSTR,
+    pub ppunkVal: *mut Option<windows_core::IUnknown>,
+    pub ppdispVal: *mut Option<IDispatch>,
+    pub pparray: *mut *mut SAFEARRAY,
+    pub pvarVal: *mut VARIANT,
+    pub byref: PVOID,
+    pub cVal: CHAR,
+    pub uiVal: USHORT,
+    pub ulVal: ULONG,
+    pub ullVal: ULONGLONG,
+    pub intVal: INT,
+    pub uintVal: UINT,
+    pub pdecVal: *mut DECIMAL,
+    pub pcVal: *mut CHAR,
+    pub puiVal: *mut USHORT,
+    pub pulVal: *mut ULONG,
+    pub pullVal: *mut ULONGLONG,
+    pub pintVal: *mut INT,
+    pub puintVal: *mut UINT,
+    pub Anonymous: core::mem::ManuallyDrop<tagVARIANT_0_0_0_0>,
+}
+impl Clone for tagVARIANT_0_0_0 {
+    fn clone(&self) -> Self {
+        unsafe { core::mem::transmute_copy(self) }
+    }
+}
+impl Default for tagVARIANT_0_0_0 {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C, packed(8))]
+pub struct tagVARIANT_0_0_0_0 {
+    pub pvRecord: PVOID,
+    pub pRecInfo: core::mem::ManuallyDrop<Option<IRecordInfo>>,
+}
+impl Default for tagVARIANT_0_0_0_0 {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}

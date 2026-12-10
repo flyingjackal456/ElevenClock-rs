@@ -190,7 +190,7 @@ fn process_alive(pid: u32) -> bool {
             };
             let mut code = 0u32;
             let alive =
-                GetExitCodeProcess(handle, &mut code).as_bool() && code == STILL_ACTIVE as u32;
+                GetExitCodeProcess(handle, &mut code).as_bool() && code == STILL_ACTIVE.0 as u32;
             let _ = CloseHandle(handle);
             alive
         }

@@ -62,7 +62,7 @@ fn account_name(text: &str) -> Option<String> {
                 format!("{domain}\\{name}")
             })
         })();
-        let _ = LocalFree(HANDLE(sid.0));
+        let _ = LocalFree(sid);
         result
     }
 }
@@ -71,9 +71,10 @@ fn account_name(text: &str) -> Option<String> {
 pub fn new_installation_id() -> Option<String> {
     // SAFETY: CoCreateGuid has no pointer arguments and requires no COM apartment.
     unsafe {
-        CoCreateGuid()
-            .ok()
-            .map(|id| format!("{id:?}").to_ascii_lowercase())
+        let mut id = windows_core::GUID::zeroed();
+        CoCreateGuid(&mut id)
+            .is_ok()
+            .then(|| format!("{id:?}").to_ascii_lowercase())
     }
 }
 

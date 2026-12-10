@@ -2,10 +2,9 @@
 //! written or deleted; HKLM, services and scheduled tasks are never involved.
 use super::{APPROVED_SUBKEY, RUN_SUBKEY, RunEntry, RunKey, StartupError, VALUE_NAME, wide_nul};
 use crate::bindings::{
-    ACCESS_MASK, ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_PATH_NOT_FOUND, HKEY,
-    HKEY_CURRENT_USER, KEY_SET_VALUE, LSTATUS, REG_BINARY, REG_EXPAND_SZ, REG_SZ, RRF_NOEXPAND,
-    RRF_RT_ANY, RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegGetValueW, RegOpenKeyExW,
-    RegSetValueExW,
+    ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_PATH_NOT_FOUND, HKEY, HKEY_CURRENT_USER,
+    KEY_SET_VALUE, LSTATUS, REG_BINARY, REG_EXPAND_SZ, REG_SZ, RRF_NOEXPAND, RRF_RT_ANY,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW,
 };
 use std::path::PathBuf;
 use windows_core::{PCWSTR, WIN32_ERROR};
@@ -22,13 +21,13 @@ pub fn current_executable() -> Option<PathBuf> {
 }
 
 fn describe(code: LSTATUS) -> String {
-    let error = windows_core::Error::from_hresult(WIN32_ERROR(code.0 as u32).to_hresult());
+    let error = windows_core::Error::from_hresult(WIN32_ERROR(code as u32).to_hresult());
     let message = error.message();
     let message = message.trim();
     if message.is_empty() {
-        format!("error {}", code.0)
+        format!("error {}", code)
     } else {
-        format!("{message} - error {}", code.0)
+        format!("{message} - error {}", code)
     }
 }
 fn failure(action: &'static str, code: LSTATUS) -> StartupError {
@@ -38,7 +37,7 @@ fn failure(action: &'static str, code: LSTATUS) -> StartupError {
     }
 }
 fn absent(code: LSTATUS) -> bool {
-    code.0 == ERROR_FILE_NOT_FOUND || code.0 == ERROR_PATH_NOT_FOUND
+    code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND
 }
 
 /// Registry text is little-endian UTF-16, possibly with a terminator.
@@ -89,7 +88,7 @@ fn read_raw(
         if absent(status) {
             return Ok(None);
         }
-        if status.0 != 0 {
+        if status != 0 {
             return Err(failure(action, status));
         }
         let mut data = vec![0u8; size as usize];
@@ -106,14 +105,14 @@ fn read_raw(
                 Some(&mut capacity),
             )
         };
-        if status.0 == ERROR_MORE_DATA {
+        if status == ERROR_MORE_DATA {
             size = capacity;
             continue;
         }
         if absent(status) {
             return Ok(None);
         }
-        if status.0 != 0 {
+        if status != 0 {
             return Err(failure(action, status));
         }
         data.truncate(capacity as usize);
@@ -134,20 +133,20 @@ fn delete_value(subkey: &[u16], name: &[u16], action: &'static str) -> Result<()
             HKEY_CURRENT_USER,
             PCWSTR(subkey.as_ptr()),
             None,
-            ACCESS_MASK(KEY_SET_VALUE as u32),
+            KEY_SET_VALUE as u32,
             &mut key,
         )
     };
     if absent(status) {
         return Ok(());
     }
-    if status.0 != 0 {
+    if status != 0 {
         return Err(failure(action, status));
     }
     let key = Key(key);
     // SAFETY: `key` is open with KEY_SET_VALUE; `name` is NUL terminated.
     let status = unsafe { RegDeleteValueW(key.0, PCWSTR(name.as_ptr())) };
-    if status.0 == 0 || absent(status) {
+    if status == 0 || absent(status) {
         Ok(())
     } else {
         Err(failure(action, status))
@@ -211,13 +210,13 @@ impl RunKey for RegistryRunKey {
                 None,
                 PCWSTR::null(),
                 0,
-                ACCESS_MASK(KEY_SET_VALUE as u32),
+                KEY_SET_VALUE as u32,
                 None,
                 &mut key,
                 None,
             )
         };
-        if status.0 != 0 {
+        if status != 0 {
             return Err(failure(action, status));
         }
         let key = Key(key);
@@ -232,10 +231,11 @@ impl RunKey for RegistryRunKey {
                 PCWSTR(self.name.as_ptr()),
                 None,
                 REG_SZ,
-                Some(&bytes),
+                Some(bytes.as_ptr()),
+                bytes.len() as u32,
             )
         };
-        if status.0 != 0 {
+        if status != 0 {
             return Err(failure(action, status));
         }
         // A previous "turned off" flag would keep Windows from running the entry.
@@ -293,15 +293,22 @@ mod tests {
                     None,
                     PCWSTR::null(),
                     0,
-                    ACCESS_MASK(KEY_SET_VALUE as u32),
+                    KEY_SET_VALUE as u32,
                     None,
                     &mut key,
                     None,
                 );
-                assert_eq!(status.0, 0);
+                assert_eq!(status, 0);
                 let key = Key(key);
-                let status = set_value(key.0, PCWSTR(name.as_ptr()), None, kind, Some(bytes));
-                assert_eq!(status.0, 0);
+                let status = set_value(
+                    key.0,
+                    PCWSTR(name.as_ptr()),
+                    None,
+                    kind,
+                    Some(bytes.as_ptr()),
+                    bytes.len() as u32,
+                );
+                assert_eq!(status, 0);
             }
         }
         fn put_text(&self, subkey: &str, name: &str, text: &str) {

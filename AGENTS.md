@@ -52,7 +52,10 @@ into `crates/clock-windows/src/bindings/generated.rs` (checked in; CI fails if s
 - Constants are plain integers (mostly `i32`): cast with `as u32` at call sites, and
   `match message as i32` for window procedures. A constant missing from the bindings in a
   `match` arm silently becomes a catch-all binding.
-- `windows-core`, `windows-numerics` and `windows-bindgen` must stay on the same version.
+- Handle and integer typedefs are plain aliases: `HWND` is a raw pointer, `LPARAM` an
+  `isize`, `LSTATUS` an `i32` (`.ok()` comes from `bindings::CheckStatus`).
+- `windows-core`, `windows-numerics` and `windows-bindgen` must be a compatible set from
+  windows-rs; the numbers can differ (see the `windows-bindgen` readme).
 
 ## Architecture
 

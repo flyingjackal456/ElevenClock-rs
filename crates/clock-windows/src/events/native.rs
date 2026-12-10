@@ -33,9 +33,7 @@ pub fn enqueue(signal: Signal) {
         if target != 0 {
             // SAFETY: the target is the host window, destroyed only after the
             // loop ends. A failed post is recovered by the next message or poll.
-            let posted = unsafe {
-                PostMessageW(Some(HWND(target as *mut _)), WM_WAKE, WPARAM(0), LPARAM(0))
-            };
+            let posted = unsafe { PostMessageW(Some(target as *mut _), WM_WAKE, 0, 0) };
             if !posted.as_bool() {
                 WAKE_POSTED.set(false);
             }
@@ -53,10 +51,10 @@ pub fn drain() -> Vec<Signal> {
 /// Called from the host window procedure; `lparam` for `WM_SETTINGCHANGE` is a
 /// NUL-terminated string valid for the duration of the message.
 pub fn handle_window_message(message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
-    let setting = (message == super::raw::WM_SETTINGCHANGE && lparam.0 != 0)
+    let setting = (message == super::raw::WM_SETTINGCHANGE && lparam != 0)
         // SAFETY: documented WM_SETTINGCHANGE payload, valid during the message.
-        .then(|| unsafe { PCWSTR(lparam.0 as *const u16).to_string() }.unwrap_or_default());
-    match signal_for_message(message, wparam.0, setting.as_deref(), TASKBAR_CREATED.get()) {
+        .then(|| unsafe { PCWSTR(lparam as *const u16).to_string() }.unwrap_or_default());
+    match signal_for_message(message, wparam, setting.as_deref(), TASKBAR_CREATED.get()) {
         Some(signal) => {
             enqueue(signal);
             true
@@ -119,6 +117,9 @@ pub struct Notifications {
 impl Notifications {
     /// Registers `TaskbarCreated`, session notifications and the system-wide
     /// foreground hooks. Object hooks are added by [`Self::retarget`].
+    // `HWND` is a pointer type in the bindings, but it is an opaque handle here:
+    // Windows validates it and nothing dereferences it.
+    #[allow(clippy::not_unsafe_ptr_arg_deref)]
     pub fn install(host: HWND) -> Result<Self> {
         // SAFETY: documented registration calls with a live window and constant strings.
         unsafe {
@@ -128,7 +129,7 @@ impl Notifications {
             }
             TASKBAR_CREATED.set(message);
         }
-        WAKE_TARGET.set(host.0 as isize);
+        WAKE_TARGET.set(host as isize);
         let mut this = Self {
             host,
             session: false,

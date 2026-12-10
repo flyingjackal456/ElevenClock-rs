@@ -74,7 +74,7 @@ pub fn discover(generation: u64, all: bool) -> Result<Vec<ExperimentSlot>> {
     }
     let _apartment = Apartment;
     let automation: IUIAutomation =
-        unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)? };
+        unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER as u32)? };
     let mut slots = Vec::new();
     for record in records {
         let s = &record.snapshot;
@@ -199,7 +199,7 @@ pub fn invoke(slot: &ExperimentSlot, fallback: bool, keyboard_only: bool) -> Res
     }
     let _apartment = Apartment;
     let automation: IUIAutomation =
-        unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)? };
+        unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER as u32)? };
     let node = unsafe {
         clock_at(
             &automation,
@@ -267,7 +267,13 @@ fn win_n() -> Result<()> {
         input(0x4e, KEYEVENTF_KEYUP),
         input(VK_LWIN, KEYEVENTF_KEYUP),
     ];
-    let count = unsafe { SendInput(&keys, std::mem::size_of::<INPUT>() as i32) };
+    let count = unsafe {
+        SendInput(
+            keys.len() as u32,
+            keys.as_ptr().cast_mut(),
+            std::mem::size_of::<INPUT>() as i32,
+        )
+    };
     if count != 4 {
         // Release only keys whose injected key-down was accepted; no repeated
         // shortcut or click replay. Partial cleanup is reported as failure.
@@ -280,7 +286,11 @@ fn win_n() -> Result<()> {
         }
         if !cleanup.is_empty() {
             unsafe {
-                SendInput(&cleanup, std::mem::size_of::<INPUT>() as i32);
+                SendInput(
+                    cleanup.len() as u32,
+                    cleanup.as_ptr().cast_mut(),
+                    std::mem::size_of::<INPUT>() as i32,
+                );
             }
         }
         return Err(rejected());

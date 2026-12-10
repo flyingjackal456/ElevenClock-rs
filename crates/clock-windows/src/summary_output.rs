@@ -114,7 +114,7 @@ mod tests {
         // SAFETY: live directory handle, bounded output and synchronous request.
         unsafe {
             DeviceIoControl(
-                HANDLE(source.as_raw_handle()),
+                source.as_raw_handle(),
                 FSCTL_GET_REPARSE_POINT as u32,
                 None,
                 0,
@@ -132,9 +132,9 @@ mod tests {
         // onto our disposable empty directory while its parent handle stays live.
         unsafe {
             DeviceIoControl(
-                HANDLE(destination.as_raw_handle()),
+                destination.as_raw_handle(),
                 FSCTL_SET_REPARSE_POINT as u32,
-                Some(data.as_ptr().cast()),
+                Some(data.as_ptr().cast_mut().cast()),
                 returned,
                 None,
                 0,
@@ -151,9 +151,9 @@ mod tests {
                 // SAFETY: live owned handle and tag-only reparse-delete buffer.
                 unsafe {
                     let _ = DeviceIoControl(
-                        HANDLE(self.0.as_raw_handle()),
+                        self.0.as_raw_handle(),
                         FSCTL_DELETE_REPARSE_POINT as u32,
-                        Some(self.1.as_ptr().cast()),
+                        Some(self.1.as_ptr().cast_mut().cast()),
                         8,
                         None,
                         0,
@@ -281,7 +281,7 @@ mod native {
     };
     use windows_core::{NTSTATUS, PWSTR};
     fn handle(file: &File) -> HANDLE {
-        HANDLE(file.as_raw_handle())
+        file.as_raw_handle()
     }
     fn status(value: NTSTATUS) -> io::Result<()> {
         if value.0 >= 0 {
@@ -307,7 +307,7 @@ mod native {
             MaximumLength: length,
             Buffer: PWSTR(wide.as_mut_ptr()),
         };
-        let attributes = OBJECT_ATTRIBUTES {
+        let mut attributes = OBJECT_ATTRIBUTES {
             Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
             RootDirectory: handle(parent),
             ObjectName: &mut text,
@@ -321,12 +321,12 @@ mod native {
         status(unsafe {
             NtCreateFile(
                 &mut output,
-                ACCESS_MASK(if directory {
+                if directory {
                     (FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE) as u32
                 } else {
                     GENERIC_READ | (GENERIC_WRITE | DELETE | SYNCHRONIZE) as u32
-                }),
-                &attributes,
+                },
+                &mut attributes,
                 &mut iosb,
                 None,
                 0,
@@ -352,7 +352,7 @@ mod native {
             )
         })?;
         // SAFETY: a successful NtCreateFile returns one exclusively owned handle.
-        Ok(unsafe { File::from_raw_handle(output.0) })
+        Ok(unsafe { File::from_raw_handle(output) })
     }
     pub fn directory(parent: &File, child: &OsStr) -> io::Result<File> {
         relative(parent, child, true)
@@ -379,7 +379,7 @@ mod native {
         // SAFETY: aligned allocation covers the header and complete variable
         // UTF-16 tail; live parent/file handles and synchronous bounded call.
         unsafe {
-            (*info).Anonymous.ReplaceIfExists = true;
+            (*info).Anonymous.ReplaceIfExists = 1;
             (*info).RootDirectory = handle(parent);
             (*info).FileNameLength = (wide.len() * 2) as u32;
             let tail = storage
@@ -398,14 +398,14 @@ mod native {
         }
     }
     pub fn cleanup(_: &File, file: &File, _: &OsStr) {
-        let disposition = FILE_DISPOSITION_INFORMATION { DeleteFile: true };
+        let mut disposition = FILE_DISPOSITION_INFORMATION { DeleteFile: 1 };
         let mut iosb = IO_STATUS_BLOCK::default();
         // SAFETY: marks only our held staging file for deletion on close.
         unsafe {
             let _ = NtSetInformationFile(
                 handle(file),
                 &mut iosb,
-                (&disposition as *const FILE_DISPOSITION_INFORMATION).cast(),
+                (&mut disposition as *mut FILE_DISPOSITION_INFORMATION).cast(),
                 size_of::<FILE_DISPOSITION_INFORMATION>() as u32,
                 FileDispositionInformation,
             );

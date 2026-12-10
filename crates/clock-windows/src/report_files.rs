@@ -88,9 +88,9 @@ mod native {
         // returned descriptor (which owns `owner`) is freed on every path below.
         unsafe {
             let status = GetSecurityInfo(
-                HANDLE(file.as_raw_handle().cast()),
+                file.as_raw_handle().cast(),
                 SE_FILE_OBJECT,
-                SECURITY_INFORMATION(OWNER_SECURITY_INFORMATION as u32),
+                OWNER_SECURITY_INFORMATION as u32,
                 Some(&mut owner),
                 None,
                 None,
@@ -106,9 +106,9 @@ mod native {
                 .map_err(io::Error::other)
                 .and_then(|()| text.to_string().map_err(io::Error::other));
             if !text.is_null() {
-                let _ = LocalFree(HANDLE(text.0.cast()));
+                let _ = LocalFree(text.0.cast());
             }
-            let _ = LocalFree(HANDLE(descriptor.0));
+            let _ = LocalFree(descriptor);
             result
         }
     }

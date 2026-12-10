@@ -75,7 +75,8 @@ pub fn local_now() -> OffsetDateTime {
     };
     // SAFETY: plain value conversions into live stack structures.
     let converted = unsafe {
-        let ft: FILETIME = GetSystemTimePreciseAsFileTime();
+        let mut ft = FILETIME::default();
+        GetSystemTimePreciseAsFileTime(&mut ft);
         let ticks = (i64::from(ft.dwHighDateTime) << 32) | i64::from(ft.dwLowDateTime);
         let mut utc = SYSTEMTIME::default();
         let mut local = SYSTEMTIME::default();

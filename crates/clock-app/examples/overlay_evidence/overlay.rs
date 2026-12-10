@@ -207,10 +207,10 @@ pub fn run(
             lpfnWndProc: Some(window_proc),
             hInstance: module,
             lpszClassName: w!("ElevenClock-rs.Evidence.Overlay"),
-            hCursor: LoadCursorW(None, IDC_ARROW).ok()?,
+            hCursor: LoadCursorW(None, windows_core::PCWSTR(IDC_ARROW.0.cast())).ok()?,
             ..Default::default()
         };
-        if RegisterClassW(&class).0 == 0 {
+        if RegisterClassW(&class) == 0 {
             return Err(windows_core::Error::from_thread());
         }
         let _class_owner = WindowClass {
@@ -488,13 +488,13 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: 
     }
     unsafe {
         match message as i32 {
-            WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+            WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
             WM_LBUTTONDOWN => {
                 // GWLP_USERDATA is an owned scalar press flag, never a pointer
                 // to borrowed state. Capture keeps the release on this window.
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 1);
                 SetCapture(hwnd);
-                LRESULT(0)
+                0
             }
             WM_LBUTTONUP => {
                 let pressed = SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) == 1;
@@ -512,33 +512,33 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: 
                     && point.y >= rect.top
                     && point.y < rect.bottom
                 {
-                    let _ = PostMessageW(Some(hwnd), WM_APP as u32 + 3, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(Some(hwnd), WM_APP as u32 + 3, 0, 0);
                 }
-                LRESULT(0)
+                0
             }
             WM_CANCELMODE | WM_CAPTURECHANGED => {
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
                 if message == WM_CANCELMODE as u32 && GetCapture() == hwnd {
                     let _ = ReleaseCapture();
                 }
-                LRESULT(0)
+                0
             }
             WM_CLOSE => {
                 PostQuitMessage(0);
-                LRESULT(0)
+                0
             }
             WM_DPICHANGED | WM_DISPLAYCHANGE | WM_SETTINGCHANGE => {
                 REPAINT_EPOCH.fetch_add(1, Ordering::Relaxed);
                 let _ = ShowWindow(hwnd, SW_HIDE);
-                LRESULT(0)
+                0
             }
-            WM_ERASEBKGND => LRESULT(1),
+            WM_ERASEBKGND => 1,
             WM_PAINT => {
                 // Drawing happens in the UI loop, which owns the surface; the
                 // callback only records that the pixels were invalidated.
                 REPAINT_EPOCH.fetch_add(1, Ordering::Relaxed);
                 let _ = ValidateRect(Some(hwnd), None);
-                LRESULT(0)
+                0
             }
             _ => DefWindowProcW(hwnd, message, wp, lp),
         }
