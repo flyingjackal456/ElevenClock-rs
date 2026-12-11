@@ -241,10 +241,10 @@ try {
             $entry.clock.parentage = Parentage $clock $root
             $entry.checks.clockOwnedByTaskbarShell = ($clock.Current.ProcessId -eq $shellPid)
             $entry.checks.clockParentReachesTaskbar = $entry.clock.parentage.reachesTaskbar
-            # A split clock has a separate bell (OmniButtonRight); a merged one does not.
-            # Show Desktop is required only on the primary taskbar.
+            # A split clock may expose a separate bell (OmniButtonRight); it is optional
+            # and checked as a neighbour. Show Desktop is required only on the primary taskbar.
             $split = $clock.Current.ClassName -eq 'SystemTray.OmniButtonLeft'
-            $required = @(if ($split) { 'SystemTray.OmniButtonRight' }) + @(if ($entry.class -eq 'Shell_TrayWnd') { 'SystemTray.ShowDesktopButton' })
+            $required = @(if ($entry.class -eq 'Shell_TrayWnd') { 'SystemTray.ShowDesktopButton' })
             foreach ($class in $required) { $entry.checks."present_$class" = (@($buttons | Where-Object { $_.Current.ClassName -eq $class }).Count -eq 1) }
             $entry.points = @()
             if ($overlay.Count -eq 1) {

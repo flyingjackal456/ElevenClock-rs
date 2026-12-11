@@ -9,8 +9,7 @@
 //!
 //! A stock x64 desktop (build 26200.9457) instead exposes one merged
 //! `SystemTray.OmniButton` with the same time/date children and Show Desktop as
-//! its neighbour; on a secondary taskbar the same button stands alone. See
-//! [`Layout`].
+//! its neighbour; on a secondary taskbar the same button stands alone.
 use clock_core::PhysicalRect;
 
 /// The inventory fields the selection needs; native types convert into this.
@@ -39,14 +38,10 @@ pub struct Candidate {
 
 const BUTTON: i32 = 50000;
 
-/// Recorded tray layouts. Hosted captures split the clock (`OmniButtonLeft`)
+/// Recorded clock buttons. Hosted captures split the clock (`OmniButtonLeft`)
 /// from the bell (`OmniButtonRight`); stock x64 build 26200.9457 has a single
 /// `OmniButton` holding only the time and date, next to Show Desktop.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Layout {
-    SplitClock,
-    MergedClock,
-}
+const CLOCK_CLASSES: [&str; 2] = ["SystemTray.OmniButtonLeft", "SystemTray.OmniButton"];
 
 pub fn select(
     elements: &[CandidateElement],
@@ -59,7 +54,7 @@ pub fn select(
             .iter()
             .any(|c| c.parent == Some(parent) && c.automation_id == id)
     };
-    // A merged clock button may later host other glyphs; accept it only while
+    // A clock button may later host other glyphs; accept it only while
     // its visible content is exactly the time and date text.
     let only_clock_text = |parent: usize| {
         elements
@@ -73,20 +68,16 @@ pub fn select(
             })
     };
     let mut found = elements.iter().enumerate().filter_map(|(index, e)| {
-        let layout = match e.class.as_str() {
-            "SystemTray.OmniButtonLeft" => Layout::SplitClock,
-            "SystemTray.OmniButton" => Layout::MergedClock,
-            _ => return None,
-        };
-        (e.control_type == BUTTON
+        (CLOCK_CLASSES.contains(&e.class.as_str())
+            && e.control_type == BUTTON
             && !e.offscreen
             && u32::try_from(e.process_id) == Ok(shell_pid)
             && has_child(index, "TimeInnerTextBlock")
             && has_child(index, "DateInnerTextBlock")
-            && (layout == Layout::SplitClock || only_clock_text(index)))
-        .then_some((index, e, layout))
+            && only_clock_text(index))
+        .then_some((index, e))
     });
-    let (index, candidate, layout) = found.next()?;
+    let (index, candidate) = found.next()?;
     if found.next().is_some() {
         return None; // Ambiguous: never pick one.
     }
@@ -100,15 +91,16 @@ pub fn select(
         .map(|(_, e)| e)
         .collect();
     let has_class = |class: &str| neighbours.iter().any(|e| e.class == class);
-    // Split clocks require a separate bell on primary taskbars. Secondary taskbars
-    // omit both anchors in the field: no Show Desktop, and the split clock has no
-    // bell beside it (traced on a three-monitor laptop, build 26200). Which bar
-    // is secondary comes from the caller's monitor identity, not from a class
-    // sniff: the secondary tray window's class is not stable across builds.
+    // Show Desktop anchors primary taskbars only: secondary taskbars omit it in
+    // both recorded layouts. Which bar is secondary comes from the caller's
+    // monitor identity, not from a class sniff: the secondary tray window's
+    // class is not stable across builds. A split clock's bell is not required:
+    // a primary tray can expose OmniButtonLeft with no UIA-visible bell (traced
+    // on a docked work machine). The clock's identity is carried by its class,
+    // control type, owning process, time/date children and the absence of other
+    // visible content; a visible bell only joins the adjacency list.
     let needs_show_desktop = !secondary;
-    if (layout == Layout::SplitClock && !secondary && !has_class("SystemTray.OmniButtonRight"))
-        || (needs_show_desktop && !has_class("SystemTray.ShowDesktopButton"))
-    {
+    if needs_show_desktop && !has_class("SystemTray.ShowDesktopButton") {
         return None;
     }
     let measurable = neighbours.iter().all(|e| e.rect.is_some());
@@ -227,10 +219,11 @@ mod tests {
         twin.push(element(Some(len), "TimeInnerTextBlock", "TextBlock", None));
         twin.push(element(Some(len), "DateInnerTextBlock", "TextBlock", None));
         assert_eq!(select(&twin, 1234, true, false), None);
-        // Bell or Show Desktop missing: adjacency cannot be trusted.
+        // A split clock whose bell is not UIA-visible is accepted.
         let mut no_bell = tray();
         no_bell.remove(5);
-        assert_eq!(select(&no_bell, 1234, true, false), None);
+        assert!(select(&no_bell, 1234, true, false).is_some());
+        // Show Desktop missing: the primary bar's anchor is required.
         let mut no_desktop = tray();
         no_desktop.remove(6);
         assert_eq!(select(&no_desktop, 1234, true, false), None);
@@ -276,6 +269,23 @@ mod tests {
                 r(1905, 1140, 15, 60),
             ), // 5
         ]
+    }
+
+    #[test]
+    fn refuses_a_split_clock_with_other_visible_content() {
+        // Without a bell beside it, a glyph inside the button could be the bell.
+        let mut with_glyph = tray();
+        with_glyph.remove(5);
+        with_glyph.push(element(
+            Some(2),
+            "InnerTextBlock",
+            "TextBlock",
+            r(970, 744, 10, 20),
+        ));
+        assert_eq!(select(&with_glyph, 1234, true, false), None);
+        // The same glyph offscreen does not count as content.
+        with_glyph.last_mut().unwrap().offscreen = true;
+        assert!(select(&with_glyph, 1234, true, false).is_some());
     }
 
     #[test]
@@ -362,7 +372,7 @@ mod tests {
         let mut as_primary = secondary_tray();
         as_primary[0].class = "Shell_TrayWnd".into();
         assert_eq!(select(&as_primary, 1234, true, false), None);
-        // A split secondary clock still requires its separate bell.
+        // A split button on a primary taskbar needs the anchor too.
         let mut split = secondary_tray();
         split[2].class = "SystemTray.OmniButtonLeft".into();
         assert_eq!(select(&split, 1234, true, false), None);
@@ -405,7 +415,8 @@ mod tests {
             ),
         ];
         assert!(select(&elements, 1234, true, true).is_some());
-        // The same inventory as a primary bar still requires the bell.
+        // The same inventory as a primary bar is still refused, but by the Show
+        // Desktop anchor rather than by the bell.
         elements[0].class = "Shell_TrayWnd".into();
         assert!(select(&elements, 1234, true, false).is_none());
     }
