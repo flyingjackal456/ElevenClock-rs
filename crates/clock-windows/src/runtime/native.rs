@@ -628,6 +628,12 @@ impl Platform for NativePlatform {
             set_timer(self.host, TIMER_UPDATE, delay);
         }
     }
+    fn notify_unverified_taskbar(&mut self) {
+        if let Some(tray) = &mut self.tray {
+            tray.notify_unverified_taskbar();
+        }
+    }
+
     fn notify_update(&mut self, version: &str, url: &str) {
         if let Some(tray) = &mut self.tray {
             tray.notify_update(version, url);

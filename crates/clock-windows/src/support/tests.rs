@@ -145,7 +145,7 @@ Last update check: not checked
 Startup: off
 
 Clock replacement: Active on some taskbars
-Summary: The ElevenClock-rs clock is showing on 1 of 2 taskbars. The Windows clock remains on the others. Taskbar 2: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. This Windows version may not be supported yet.
+Summary: The ElevenClock-rs clock is showing on 1 of 2 taskbars. The Windows clock remains on the others. Taskbar 2: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry.
 Paused by user: no
 Windows Explorer running: yes
 Taskbar discovery: last attempt succeeded
@@ -154,7 +154,7 @@ Taskbars: 2
 1. Primary taskbar: clock replaced
    Monitor: 1920x1080 px at (0, 0), DPI 144 (150%)
    Discovery strategy: UI Automation; clock located: yes
-2. Secondary taskbar: Windows clock in use: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. This Windows version may not be supported yet
+2. Secondary taskbar: Windows clock in use: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry
    Monitor: 2560x1440 px at (-2560, 0), DPI 96 (100%)
    Discovery strategy: native child windows; clock located: no
 ";
@@ -249,7 +249,7 @@ fn status_for_each_state() {
     )]));
     assert_eq!(native.replacement, Replacement::NativeClock);
     assert!(native.explanation.contains("Windows clock is showing"));
-    assert!(native.explanation.contains("not be supported"));
+    assert!(native.explanation.contains("Check taskbars again"));
 }
 
 #[test]

@@ -52,15 +52,22 @@ pub enum MenuCommand {
     Settings,
     TogglePause,
     Exit,
+    CheckTaskbars,
 }
 impl MenuCommand {
-    pub const ALL: [Self; 3] = [Self::Settings, Self::TogglePause, Self::Exit];
+    pub const ALL: [Self; 4] = [
+        Self::Settings,
+        Self::TogglePause,
+        Self::Exit,
+        Self::CheckTaskbars,
+    ];
     /// Stable, non-zero menu item identifier (zero means "no selection").
     pub const fn id(self) -> u32 {
         match self {
             Self::Settings => 1,
             Self::TogglePause => 2,
             Self::Exit => 3,
+            Self::CheckTaskbars => 4,
         }
     }
     pub fn from_id(id: u32) -> Option<Self> {
@@ -76,7 +83,7 @@ pub struct MenuItem {
     pub default: bool,
 }
 /// The menu for the current state. The pause item names the action it performs.
-pub fn menu_items(paused: bool) -> [MenuItem; 3] {
+pub fn menu_items(paused: bool) -> [MenuItem; 4] {
     [
         MenuItem {
             command: MenuCommand::Settings,
@@ -90,6 +97,11 @@ pub fn menu_items(paused: bool) -> [MenuItem; 3] {
             } else {
                 "Pause clock replacement"
             },
+            default: false,
+        },
+        MenuItem {
+            command: MenuCommand::CheckTaskbars,
+            label: "Check taskbars again",
             default: false,
         },
         MenuItem {
@@ -298,7 +310,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_is_exactly_settings_pause_exit_with_state_aware_label() {
+    fn menu_includes_retry_and_state_aware_pause_label() {
         let running = menu_items(false);
         let paused = menu_items(true);
         assert_eq!(
@@ -306,12 +318,17 @@ mod tests {
             [
                 MenuCommand::Settings,
                 MenuCommand::TogglePause,
+                MenuCommand::CheckTaskbars,
                 MenuCommand::Exit
             ]
         );
         assert_eq!(running[1].label, "Pause clock replacement");
         assert_eq!(paused[1].label, "Resume clock replacement");
-        assert!(running[0].default && !running[1].default && !running[2].default);
+        assert!(
+            running[0].default
+                && !running[1].default
+                && running[1..].iter().all(|item| !item.default)
+        );
         assert_eq!(running[0].label, paused[0].label);
         assert_eq!(running[2].label, paused[2].label);
     }
@@ -327,7 +344,7 @@ mod tests {
             assert_eq!(MenuCommand::from_id(command.id()), Some(command));
         }
         assert_eq!(MenuCommand::from_id(0), None);
-        assert_eq!(MenuCommand::from_id(4), None);
+        assert_eq!(MenuCommand::from_id(5), None);
     }
 
     #[test]

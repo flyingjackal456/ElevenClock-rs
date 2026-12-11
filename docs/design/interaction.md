@@ -12,6 +12,7 @@
 | Right click / touch press-and-hold on the overlay | Fixed menu at the pointer | `WM_CONTEXTMENU`, one menu per gesture |
 | Tray icon: context menu, mouse select, keyboard select (`NIN_SELECT`, `NIN_KEYSELECT`, `WM_CONTEXTMENU`) | The same fixed menu at the icon's anchor | Win+B reaches the notification area from the keyboard; a menu that just closed is not reopened by the second event Windows may send |
 | Menu **Settings** | `Platform::open_settings` → loop → `SettingsWindow::show_or_focus` | Never a second window |
+| Menu **Check taskbars again** | Runs the same bounded discovery as Settings → Support → Refresh status | If a checked taskbar still has an unverified clock, the tray notification points to Settings → Support |
 | Menu **Pause clock replacement** / **Resume clock replacement** | Core `Event::SetPaused`: every overlay is hidden (native clock shows) / shown again; tooltip reads "ElevenClock (paused)" | Session only: not persisted, a new process starts running |
 | Menu **Exit** | `Quit`: overlays, tray icon, hooks and helper are removed; native clock untouched | Same path as the Settings Exit button |
 | UIA **Invoke** on the overlay element | Same as a left click (queued to the UI thread) | See below |

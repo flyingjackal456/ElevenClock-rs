@@ -54,6 +54,7 @@ fn shell(pid: u32, started: u64) -> Option<ShellIdentity> {
 
 #[derive(Clone, Debug, PartialEq)]
 enum Call {
+    UnverifiedTaskbarNotification,
     RequestDiscovery(u64),
     Create(TaskbarKey),
     SetBounds(TaskbarKey),
@@ -265,6 +266,10 @@ impl Platform for Fake {
         self.calls.push(Call::Launch(path.into()));
         self.launch_ok
     }
+    fn notify_unverified_taskbar(&mut self) {
+        self.calls.push(Call::UnverifiedTaskbarNotification);
+    }
+
     fn show_menu(&mut self, anchor: Option<ScreenPoint>, paused: bool) -> Option<MenuCommand> {
         self.calls.push(Call::ShowMenu(anchor, paused));
         self.menu_choice.take()
@@ -2143,6 +2148,24 @@ fn refresh_status_runs_one_bounded_discovery_and_reports_the_answer() {
 }
 
 #[test]
+fn menu_check_notifies_once_when_the_clock_is_still_unverified() {
+    let mut runtime = runtime(Monitors::All);
+    discover(&mut runtime, 0, vec![bar(0, 1, true), bar(0, 2, false)]);
+    assert!(!take(&mut runtime).contains(&Call::UnverifiedTaskbarNotification));
+
+    runtime.command(MenuCommand::CheckTaskbars);
+    advance(&mut runtime, TOPOLOGY_SETTLE);
+    assert_eq!(requests(&take(&mut runtime)), vec![0]);
+    discover(&mut runtime, 0, vec![bar(0, 1, true), bar(0, 2, false)]);
+    assert!(take(&mut runtime).contains(&Call::UnverifiedTaskbarNotification));
+
+    runtime.refresh_status();
+    advance(&mut runtime, TOPOLOGY_SETTLE);
+    discover(&mut runtime, 0, vec![bar(0, 1, true), bar(0, 2, false)]);
+    assert!(!take(&mut runtime).contains(&Call::UnverifiedTaskbarNotification));
+}
+
+#[test]
 fn a_refresh_that_times_out_in_the_helper_still_completes_with_the_reason() {
     let mut runtime = runtime(Monitors::All);
     discover(&mut runtime, 0, vec![bar(0, 1, true)]);
@@ -2243,8 +2266,8 @@ fn only_state_transitions_are_logged_never_repaints_or_ticks() {
         vec![
             "primary taskbar 1: clock replaced".to_owned(),
             "secondary taskbar 2: Windows clock in use: ElevenClock-rs could not verify where \
-             the Windows clock is on this taskbar, so it leaves the Windows clock alone. This \
-             Windows version may not be supported yet"
+             the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose \
+             Check taskbars again from the clock or tray menu to retry"
                 .to_owned(),
         ]
     );

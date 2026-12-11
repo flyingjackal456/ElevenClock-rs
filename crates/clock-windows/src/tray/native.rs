@@ -150,12 +150,26 @@ impl Tray {
             self.launch_failure_pending = true;
             return;
         }
+        self.notify_problem(
+            "ElevenClock-rs could not open the program or document. Check its path in Settings.",
+            crate::bindings::NIIF_ERROR as u32,
+        );
+    }
+
+    pub fn notify_unverified_taskbar(&mut self) {
+        if self.registered {
+            self.notify_problem(
+                "ElevenClock-rs still could not verify the Windows clock on a taskbar. Open Settings → Support for details.",
+                crate::bindings::NIIF_INFO as u32,
+            );
+        }
+    }
+
+    fn notify_problem(&mut self, message: &str, flags: u32) {
         // A click on this balloon must not open an earlier update's release page.
         self.release_url = None;
         let mut data = self.data();
         data.uFlags = crate::bindings::NIF_INFO as u32;
-        let message =
-            "ElevenClock-rs could not open the program or document. Check its path in Settings.";
         for (slot, unit) in data.szInfo.iter_mut().take(255).zip(message.encode_utf16()) {
             *slot = unit;
         }
@@ -166,7 +180,7 @@ impl Tray {
         {
             *slot = unit;
         }
-        data.dwInfoFlags = crate::bindings::NIIF_ERROR as u32;
+        data.dwInfoFlags = flags;
         // SAFETY: initialized structure and bounded NUL-terminated inline buffers;
         // this call runs on the tray's owning UI thread.
         unsafe {

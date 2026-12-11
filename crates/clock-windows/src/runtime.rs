@@ -283,6 +283,7 @@ pub trait Platform {
         false
     }
     fn arm_update_timer(&mut self, _delay: Option<Duration>) {}
+    fn notify_unverified_taskbar(&mut self) {}
     fn notify_update(&mut self, _version: &str, _url: &str) {}
     /// Replacement was paused or resumed: update anything that shows the mode.
     fn paused_changed(&mut self, _paused: bool) {}
@@ -447,6 +448,7 @@ pub struct Runtime<P: Platform> {
     retry: Retry,
     unverified_retry: Retry,
     discovery_completed: u64,
+    menu_check_pending: bool,
     logged: Logged,
     last_failure: Option<DiscoveryFailure>,
     discovery_disabled: bool,
@@ -543,6 +545,7 @@ impl<P: Platform> Runtime<P> {
             retry: Retry::default(),
             unverified_retry: Retry::default(),
             discovery_completed: 0,
+            menu_check_pending: false,
             logged: Logged::default(),
             last_failure: None,
             discovery_disabled: false,
@@ -1124,6 +1127,7 @@ impl<P: Platform> Runtime<P> {
             // so whatever request is outstanding will never be answered. Release
             // the reducer with an authoritative empty batch (native clock shows).
             self.discovery_disabled = true;
+            self.menu_check_pending = false;
             self.last_failure = Some(DiscoveryFailure::TeardownFailed);
             self.in_flight = None;
             self.retry.due = None;
@@ -1161,6 +1165,12 @@ impl<P: Platform> Runtime<P> {
                         && snapshot.visibility == TaskbarVisibility::Visible
                         && snapshot.monitor_rect.contains(snapshot.taskbar_rect)
                 });
+                if !self.topology_dirty
+                    && std::mem::take(&mut self.menu_check_pending)
+                    && unverified
+                {
+                    self.platform.notify_unverified_taskbar();
+                }
                 if unverified {
                     if self.unverified_retry.failures < UNVERIFIED_RETRIES {
                         let now = self.platform.monotonic();
@@ -1176,6 +1186,7 @@ impl<P: Platform> Runtime<P> {
             }
             Err(failure) => {
                 self.unverified_retry.due = None;
+                self.menu_check_pending = false;
                 if failure == DiscoveryFailure::TeardownFailed {
                     self.discovery_disabled = true;
                 }
@@ -1393,6 +1404,10 @@ impl<P: Platform> Runtime<P> {
             MenuCommand::TogglePause => {
                 let paused = !self.state().is_paused();
                 self.set_paused(paused);
+            }
+            MenuCommand::CheckTaskbars => {
+                self.menu_check_pending = !self.discovery_disabled;
+                self.refresh_status();
             }
             MenuCommand::Exit => self.quit(),
         }

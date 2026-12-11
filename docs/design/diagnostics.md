@@ -25,7 +25,7 @@ Settings' main status line does.
 | Active on some taskbars | At least one but not all selected taskbars | Names each remaining taskbar and why |
 | Active, clock hidden for now | Hidden by design (full screen, locked, taskbar auto-hidden) | It returns by itself |
 | Paused | The user paused from the clock/tray menu | Choose Resume |
-| Windows clock in use | Position unverified, unusable geometry, text does not fit, draw/placement failure, calendar action failed, discovery failed, Explorer not running, discovery turned off | One actionable sentence per cause: shorter format or smaller font, Pause then Resume, restart Explorer, Exit and start again, "this Windows version may not be supported yet" |
+| Windows clock in use | Position unverified, unusable geometry, text does not fit, draw/placement failure, calendar action failed, discovery failed, Explorer not running, discovery turned off | One actionable sentence per cause: shorter format or smaller font, Pause then Resume, restart Explorer, Exit and start again, Check taskbars again from the clock or tray menu |
 | Looking for the taskbar | Discovery has not answered yet | Wait |
 
 ## The report
