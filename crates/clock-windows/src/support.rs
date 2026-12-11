@@ -639,6 +639,32 @@ pub fn report(
             strategy_name(bar.strategy),
             if bar.clock_located { "yes" } else { "no" }
         ));
+        if let Some(refusal) = &bar.refusal {
+            line(format!(
+                "   Clock verification refused: {}",
+                refusal.reason.description()
+            ));
+            if refusal.layout.is_empty() {
+                line("   Tray layout: unavailable".to_owned());
+            } else {
+                line(
+                    "   Tray layout (rect: left, top, width, height in physical pixels):"
+                        .to_owned(),
+                );
+                for (index, element) in refusal.layout.iter().enumerate() {
+                    let parent = element.parent.map_or("-".to_owned(), |i| i.to_string());
+                    let rectangle = element
+                        .rect
+                        .map_or("-".to_owned(), |rect| format!("{rect:?}"));
+                    line(format!(
+                        "     {index}: class={}, automation id={}, parent={parent}, rect={rectangle}, offscreen={}",
+                        element.class.as_str(),
+                        element.automation_id.map_or("-", |id| id.as_str()),
+                        if element.offscreen { "yes" } else { "no" },
+                    ));
+                }
+            }
+        }
     }
     out
 }

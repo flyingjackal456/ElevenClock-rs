@@ -5,6 +5,7 @@ pub mod candidate;
 pub mod geometry;
 #[cfg(windows)]
 pub mod helper;
+pub mod layout;
 #[cfg(windows)]
 pub mod probe;
 pub mod protocol;

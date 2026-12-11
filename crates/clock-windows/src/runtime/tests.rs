@@ -308,6 +308,7 @@ fn runtime(monitors: Monitors) -> Runtime<Fake> {
 }
 fn report(runtime: &Runtime<Fake>, generation: u64, snapshots: Vec<TaskbarSnapshot>) -> Input {
     Input::Discovery(DiscoveryReport {
+        refusals: BTreeMap::new(),
         generation: ShellGeneration(generation),
         shell: runtime.shell,
         outcome: Ok(snapshots),
@@ -524,6 +525,7 @@ fn a_result_for_a_replaced_shell_is_rejected_even_if_the_generation_matches() {
     take(&mut runtime);
     runtime.platform.shell = shell(10, 1);
     let input = Input::Discovery(DiscoveryReport {
+        refusals: BTreeMap::new(),
         generation: ShellGeneration(0),
         shell: shell(4, 4), // helper saw some other Explorer
         outcome: Ok(vec![bar(0, 1, true)]),
@@ -547,6 +549,7 @@ fn failed_discovery_fails_closed_then_retries_with_bounded_backoff() {
     let fail = |runtime: &mut Runtime<Fake>, failure| {
         let generation = runtime.state().generation().0;
         runtime.handle(Input::Discovery(DiscoveryReport {
+            refusals: BTreeMap::new(),
             generation: ShellGeneration(generation),
             shell: runtime.shell,
             outcome: Err(failure),
@@ -601,6 +604,7 @@ fn a_failed_helper_teardown_disables_discovery_without_further_requests() {
     advance(&mut runtime, TOPOLOGY_SETTLE);
     take(&mut runtime);
     runtime.handle(Input::Discovery(DiscoveryReport {
+        refusals: BTreeMap::new(),
         generation: ShellGeneration(0),
         shell: runtime.shell,
         outcome: Err(DiscoveryFailure::TeardownFailed),
@@ -631,6 +635,7 @@ fn teardown_failure_for_a_superseded_generation_still_releases_the_reducer() {
     take(&mut runtime);
     // The worker died while reaping generation 0's helper.
     runtime.handle(Input::Discovery(DiscoveryReport {
+        refusals: BTreeMap::new(),
         generation: ShellGeneration(0),
         shell: None,
         outcome: Err(DiscoveryFailure::TeardownFailed),
@@ -845,6 +850,7 @@ fn fatal_worker_shutdown_cancels_a_pending_unverified_retry() {
     runtime.topology_changed();
     advance(&mut runtime, TOPOLOGY_SETTLE);
     runtime.handle(Input::Discovery(DiscoveryReport {
+        refusals: BTreeMap::new(),
         generation: ShellGeneration(0),
         shell: runtime.shell,
         outcome: Err(DiscoveryFailure::TeardownFailed),
@@ -898,6 +904,7 @@ fn inventory_mismatch_after_failed_discovery_respects_backoff() {
     runtime.platform.inventory_changed = true;
     for attempt in 0..3 {
         runtime.handle(Input::Discovery(DiscoveryReport {
+            refusals: BTreeMap::new(),
             generation: ShellGeneration(0),
             shell: runtime.shell,
             outcome: Err(DiscoveryFailure::Deadline),
@@ -2093,6 +2100,7 @@ use crate::support::{Progress, REFRESH_LIMIT, RefreshWatch, Replacement};
 fn fail_discovery(runtime: &mut Runtime<Fake>, failure: DiscoveryFailure) {
     let generation = runtime.state().generation().0;
     runtime.handle(Input::Discovery(DiscoveryReport {
+        refusals: BTreeMap::new(),
         generation: ShellGeneration(generation),
         shell: runtime.shell,
         outcome: Err(failure),

@@ -10,6 +10,19 @@ pub enum Rejection {
     IncompleteExclusions,
 }
 
+impl Rejection {
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::StaleGeneration => "stale shell generation",
+            Self::InvalidDpi => "invalid taskbar DPI",
+            Self::OutsideMonitor => "rectangle outside its monitor",
+            Self::OutsideTaskbar => "clock rectangle outside the taskbar",
+            Self::AdjacentControlOverlap => "clock overlaps a neighbouring button",
+            Self::IncompleteExclusions => "incomplete inventory of neighbouring buttons",
+        }
+    }
+}
+
 /// Validate a candidate against a complete inventory of neighboring hit targets.
 /// This is a geometric check, not proof of the selector's semantic identity.
 pub fn validate_candidate(

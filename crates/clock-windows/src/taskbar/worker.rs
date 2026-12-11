@@ -432,12 +432,14 @@ fn worker_loop(shared: &Shared, factory: &SpecFactory, deadline: Duration, notif
                     Some(DiscoveryReport {
                         generation,
                         shell: parsed.shell,
+                        refusals: parsed.refusals,
                         outcome: Ok(parsed.snapshots),
                     })
                 }
                 Run::Failed(failure) => Some(DiscoveryReport {
                     generation,
                     shell: None,
+                    refusals: Default::default(),
                     outcome: Err(failure),
                 }),
             };

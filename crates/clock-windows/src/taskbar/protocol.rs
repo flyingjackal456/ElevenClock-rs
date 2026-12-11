@@ -5,15 +5,16 @@
 //! the envelope must match the requested generation, sizes are bounded, rectangles
 //! are re-validated through `PhysicalRect::new`, and a clock rectangle is only
 //! accepted after the same geometric validation as the native discovery.
+use super::{candidate, geometry, layout};
 use crate::runtime::{DiscoveryFailure, ShellIdentity};
 use clock_core::{
     DiscoveryStrategy, MonitorId, PhysicalRect, ShellGeneration, TaskbarId, TaskbarKey,
     TaskbarSnapshot, TaskbarVisibility,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-pub const SCHEMA: u64 = 2;
+pub const SCHEMA: u64 = 3;
 /// A real report is a few hundred bytes per taskbar. Anything near this bound is
 /// a misbehaving helper, not data.
 pub const MAX_OUTPUT_BYTES: u64 = 256 * 1024;
@@ -52,6 +53,8 @@ pub struct TaskbarRecord {
     pub primary: bool,
     pub visible: bool,
     pub clock: Option<ClockRecord>,
+    pub refusal: Option<candidate::Refusal>,
+    pub layout: Vec<layout::Element>,
 }
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +72,28 @@ pub struct Parsed {
     pub shell: Option<ShellIdentity>,
     pub snapshots: Vec<TaskbarSnapshot>,
     pub handles: Vec<(TaskbarKey, u64)>,
+    pub refusals: BTreeMap<u64, RefusedClock>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RefusedClock {
+    pub reason: Refusal,
+    pub layout: Vec<layout::Element>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Refusal {
+    Selection(candidate::Refusal),
+    Geometry(geometry::Rejection),
+}
+
+impl Refusal {
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Selection(reason) => reason.description(),
+            Self::Geometry(reason) => reason.description(),
+        }
+    }
 }
 
 pub fn rect_to_wire(rect: PhysicalRect) -> RectWire {
@@ -100,11 +125,8 @@ fn rejected(why: &str) -> DiscoveryFailure {
 fn clock_rect(
     snapshot: &TaskbarSnapshot,
     generation: ShellGeneration,
-    record: Option<&ClockRecord>,
-) -> Result<Option<PhysicalRect>, DiscoveryFailure> {
-    let Some(record) = record else {
-        return Ok(None);
-    };
+    record: &ClockRecord,
+) -> Result<Result<PhysicalRect, geometry::Rejection>, DiscoveryFailure> {
     if record.adjacent.len() > MAX_ADJACENT {
         return Err(rejected("too many neighbouring controls"));
     }
@@ -114,14 +136,13 @@ fn clock_rect(
         .iter()
         .map(|wire| rect_from_wire(*wire))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(super::geometry::validate_candidate(
+    Ok(geometry::validate_candidate(
         snapshot,
         generation,
         candidate,
         &adjacent,
         record.exclusions_complete,
     )
-    .ok()
     .map(|()| candidate))
 }
 
@@ -142,7 +163,8 @@ pub fn parse_report(bytes: &[u8], requested: ShellGeneration) -> Result<Parsed, 
     let mut ids = BTreeSet::new();
     let mut snapshots = Vec::with_capacity(report.taskbars.len());
     let mut handles = Vec::with_capacity(report.taskbars.len());
-    for record in &report.taskbars {
+    let mut refusals = BTreeMap::new();
+    for record in report.taskbars {
         if !ids.insert(record.id) {
             return Err(rejected("duplicate taskbar id"));
         }
@@ -166,7 +188,37 @@ pub fn parse_report(bytes: &[u8], requested: ShellGeneration) -> Result<Parsed, 
             },
             strategy: DiscoveryStrategy::UiAutomation,
         };
-        snapshot.clock_rect = clock_rect(&snapshot, requested, record.clock.as_ref())?;
+        if record.layout.len() > layout::MAX_ELEMENTS {
+            return Err(rejected("oversized tray layout"));
+        }
+        for (index, element) in record.layout.iter().enumerate() {
+            if element.parent.is_some_and(|parent| parent >= index) {
+                return Err(rejected("invalid tray layout parent"));
+            }
+            if let Some(rect) = element.rect {
+                rect_from_wire(rect)?;
+            }
+        }
+        let refusal = match (&record.clock, record.refusal) {
+            (Some(clock), None) => match clock_rect(&snapshot, requested, clock)? {
+                Ok(rect) => {
+                    snapshot.clock_rect = Some(rect);
+                    None
+                }
+                Err(reason) => Some(Refusal::Geometry(reason)),
+            },
+            (None, Some(reason)) => Some(Refusal::Selection(reason)),
+            _ => return Err(rejected("expected a clock candidate or refusal")),
+        };
+        if let Some(reason) = refusal {
+            refusals.insert(
+                record.id,
+                RefusedClock {
+                    reason,
+                    layout: record.layout,
+                },
+            );
+        }
         snapshot.show_desktop = record
             .clock
             .as_ref()
@@ -184,6 +236,7 @@ pub fn parse_report(bytes: &[u8], requested: ShellGeneration) -> Result<Parsed, 
         }),
         snapshots,
         handles,
+        refusals,
     })
 }
 
@@ -194,12 +247,13 @@ mod tests {
 
     fn report(generation: u64) -> serde_json::Value {
         json!({
-            "schema": 2, "generation": generation,
+            "schema": 3, "generation": generation,
             "shell": {"pid": 4242, "started": 133_000_000_000_000_000u64},
             "taskbars": [{
                 "id": 1, "hwnd": 65_538, "taskbar": [-1920, 1032, 1920, 48],
                 "monitor_id": 1, "monitor": [-1920, 0, 1920, 1080], "dpi": 144,
                 "primary": false, "visible": true,
+                "layout": [],
                 "clock": {
                     "rect": [-120, 1032, 100, 48],
                     "adjacent": [[-20, 1032, 20, 48]],
@@ -239,15 +293,58 @@ mod tests {
         );
         // Overlap with a neighbour, an incomplete inventory, or a rectangle
         // outside the taskbar each remove the rectangle rather than guessing.
-        for (field, value) in [
-            ("adjacent", json!([[-40, 1032, 40, 48]])),
-            ("exclusions_complete", json!(false)),
-            ("rect", json!([-120, 1000, 100, 48])),
+        for (field, value, reason) in [
+            (
+                "adjacent",
+                json!([[-40, 1032, 40, 48]]),
+                geometry::Rejection::AdjacentControlOverlap,
+            ),
+            (
+                "exclusions_complete",
+                json!(false),
+                geometry::Rejection::IncompleteExclusions,
+            ),
+            (
+                "rect",
+                json!([-120, 1000, 100, 48]),
+                geometry::Rejection::OutsideTaskbar,
+            ),
         ] {
             let mut bad = report(7);
             bad["taskbars"][0]["clock"][field] = value;
             let parsed = parse(&bad, 7).unwrap();
             assert_eq!(parsed.snapshots[0].clock_rect, None, "{field}");
+            assert_eq!(parsed.refusals[&1].reason, Refusal::Geometry(reason));
+        }
+    }
+
+    #[test]
+    fn selection_refusal_carries_only_allowlisted_layout_fields() {
+        let mut value = report(7);
+        let bar = &mut value["taskbars"][0];
+        bar["clock"] = json!(null);
+        bar["refusal"] = json!("ExtraVisibleContent");
+        bar["layout"] = json!([{
+            "class": "SystemTray.OmniButtonLeft", "automation_id": "SystemTrayIcon",
+            "parent": null, "rect": [-120, 1032, 100, 48], "offscreen": false,
+        }]);
+        let parsed = parse(&value, 7).unwrap();
+        assert_eq!(parsed.snapshots[0].clock_rect, None);
+        let refusal = &parsed.refusals[&1];
+        assert_eq!(
+            refusal.reason,
+            Refusal::Selection(candidate::Refusal::ExtraVisibleContent)
+        );
+        assert_eq!(refusal.layout.len(), 1);
+        for (field, invalid) in [
+            ("automation_id", json!("Appid: PrivateApp")),
+            ("class", json!("Private Window Title")),
+            ("name", json!("Private Window Title")),
+            ("parent", json!(1)),
+        ] {
+            let mut bad = value.clone();
+            bad["taskbars"][0]["layout"][0][field] = invalid;
+            assert!(parse(&bad, 7).is_err(), "{field}");
         }
     }
 
@@ -303,7 +400,7 @@ mod tests {
 
     #[test]
     fn no_taskbars_and_no_shell_are_representable() {
-        let value = json!({"schema": 2, "generation": 3, "shell": null, "taskbars": []});
+        let value = json!({"schema": 3, "generation": 3, "shell": null, "taskbars": []});
         let parsed = parse(&value, 3).unwrap();
         assert!(parsed.snapshots.is_empty());
         assert_eq!(parsed.shell, None);

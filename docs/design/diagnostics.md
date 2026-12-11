@@ -71,10 +71,19 @@ It is plain text for a person, with no schema: the layout may change between ver
 and nothing parses it. The commit is recorded by `clock-windows/build.rs` (`+modified`
 marks a build from uncommitted changes; `unknown` means no git checkout).
 
+A refused taskbar includes the reason from clock selection or geometry validation.
+Its tray layout lists allowlisted elements with their class, automation ID, parent
+row, physical rectangle and offscreen flag when available. Parent rows are numbered
+from zero. A dash means the property was unavailable or omitted. The local log
+records the refusal reason when it changes.
+
 ### Privacy
 
 - **By construction** the report has no field for a user name, a path or a window title:
   it is built only from the runtime's `Diagnostics` value plus version/OS facts.
+- **Tray layout** is limited to known Windows shell classes and automation IDs.
+  Unlisted elements are omitted, and unlisted IDs on included elements are blank.
+  UI Automation Name is never included.
 - **Free text** (failure reasons from the platform) goes through `support::redact`
   before it is written: the signed-in user's profile folder and everything after it, any
   other `C:\...`, `C:/...`, `\\server\...` or `\\?\...` path becomes `<path>`, and the

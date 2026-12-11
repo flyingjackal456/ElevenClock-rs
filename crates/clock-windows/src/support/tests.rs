@@ -44,9 +44,43 @@ fn bar(id: u64, state: OverlayState, reason: Option<Reason>) -> TaskbarDiagnosti
         } else {
             DiscoveryStrategy::NativeChildren
         },
+        refusal: None,
         clock_located: reason != Some(Reason::ClockPositionUnverified),
     }
 }
+fn tray_element(
+    parent: Option<usize>,
+    class: &str,
+    id: &str,
+) -> crate::taskbar::candidate::CandidateElement {
+    crate::taskbar::candidate::CandidateElement {
+        parent,
+        class: class.into(),
+        automation_id: id.into(),
+        control_type: 50000,
+        process_id: 7,
+        offscreen: false,
+        rect: Some(rect(-120, 1392, 100, 48)),
+    }
+}
+
+fn refused(layout: Vec<crate::taskbar::layout::Element>) -> TaskbarDiagnostic {
+    use crate::taskbar::{
+        candidate,
+        protocol::{Refusal, RefusedClock},
+    };
+    let mut bar = bar(
+        2,
+        OverlayState::Unavailable,
+        Some(Reason::ClockPositionUnverified),
+    );
+    bar.refusal = Some(RefusedClock {
+        reason: Refusal::Selection(candidate::Refusal::ExtraVisibleContent),
+        layout,
+    });
+    bar
+}
+
 fn diagnostics(taskbars: Vec<TaskbarDiagnostic>) -> Diagnostics {
     Diagnostics {
         generation: ShellGeneration(1),
@@ -121,15 +155,18 @@ fn reasons_are_flattened_capped_and_redacted() {
 
 #[test]
 fn report_format_is_stable() {
-    let mut d = diagnostics(vec![
-        visible(1),
-        bar(
-            2,
-            OverlayState::Unavailable,
-            Some(Reason::ClockPositionUnverified),
-        ),
-    ]);
-    d.last_discovery_failure = None;
+    let mut glyph = tray_element(Some(1), "TextBlock", "InnerTextBlock");
+    glyph.offscreen = true;
+    glyph.rect = None;
+    let layout = crate::taskbar::layout::capture(
+        &[
+            tray_element(None, "Shell_SecondaryTrayWnd", ""),
+            tray_element(Some(0), "SystemTray.OmniButtonLeft", "SystemTrayIcon"),
+            glyph,
+        ],
+        7,
+    );
+    let d = diagnostics(vec![visible(1), refused(layout)]);
     let expected = "\
 ElevenClock-rs diagnostics
 Generated (UTC): 2026-10-14 17:46:40
@@ -157,8 +194,53 @@ Taskbars: 2
 2. Secondary taskbar: Windows clock in use: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry
    Monitor: 2560x1440 px at (-2560, 0), DPI 96 (100%)
    Discovery strategy: native child windows; clock located: no
+   Clock verification refused: extra visible content in the clock button
+   Tray layout (rect: left, top, width, height in physical pixels):
+     0: class=Shell_SecondaryTrayWnd, automation id=-, parent=-, rect=[-120, 1392, 100, 48], offscreen=no
+     1: class=SystemTray.OmniButtonLeft, automation id=SystemTrayIcon, parent=0, rect=[-120, 1392, 100, 48], offscreen=no
+     2: class=TextBlock, automation id=InnerTextBlock, parent=1, rect=-, offscreen=yes
 ";
     assert_eq!(report(&environment(), &d, generated()), expected);
+}
+
+#[test]
+fn refused_tray_layout_omits_app_identity_and_unlisted_uia_strings() {
+    let layout = crate::taskbar::layout::capture(
+        &[
+            tray_element(None, "Shell_SecondaryTrayWnd", ""),
+            tray_element(
+                Some(0),
+                "Taskbar.TaskListButtonAutomationPeer",
+                "Appid: PrivateApp",
+            ),
+            tray_element(Some(0), "Private Window Title", "SystemTrayIcon"),
+            tray_element(
+                Some(0),
+                "SystemTray.OmniButtonLeft",
+                r"C:\Users\Somebody\private",
+            ),
+            tray_element(Some(3), "TextBlock", "DateInnerTextBlock"),
+            tray_element(Some(1), "TextBlock", "TimeInnerTextBlock"),
+        ],
+        7,
+    );
+    let text = report(
+        &environment(),
+        &diagnostics(vec![refused(layout)]),
+        generated(),
+    );
+    for secret in [
+        "PrivateApp",
+        "Private Window Title",
+        "Somebody",
+        "TimeInnerTextBlock",
+        "TaskListButton",
+        r"C:\Users",
+    ] {
+        assert!(!text.contains(secret), "{text}");
+    }
+    assert!(text.contains("class=SystemTray.OmniButtonLeft, automation id=-, parent=0"));
+    assert!(text.contains("class=TextBlock, automation id=DateInnerTextBlock, parent=1"));
 }
 
 #[test]

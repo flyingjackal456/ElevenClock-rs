@@ -43,12 +43,40 @@ const BUTTON: i32 = 50000;
 /// `OmniButton` holding only the time and date, next to Show Desktop.
 const CLOCK_CLASSES: [&str; 2] = ["SystemTray.OmniButtonLeft", "SystemTray.OmniButton"];
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub enum Refusal {
+    NoCandidate,
+    MultipleCandidates,
+    ExtraVisibleContent,
+    MissingClockRectangle,
+    MissingShowDesktop,
+    IncompleteInventory,
+    NoUiaInventory,
+}
+
+impl Refusal {
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::NoCandidate => "no clock button with time and date",
+            Self::MultipleCandidates => "more than one clock candidate",
+            Self::ExtraVisibleContent => "extra visible content in the clock button",
+            Self::MissingClockRectangle => "clock rectangle unavailable",
+            Self::MissingShowDesktop => "no Show Desktop button",
+            Self::IncompleteInventory => "incomplete tray inventory",
+            Self::NoUiaInventory => "UI Automation inventory unavailable",
+        }
+    }
+}
+
 pub fn select(
     elements: &[CandidateElement],
     shell_pid: u32,
     inventory_complete: bool,
     secondary: bool,
-) -> Option<Candidate> {
+) -> Result<Candidate, Refusal> {
+    if !inventory_complete {
+        return Err(Refusal::IncompleteInventory);
+    }
     let has_child = |parent: usize, id: &str| {
         elements
             .iter()
@@ -67,21 +95,31 @@ pub fn select(
                 )
             })
     };
+    let mut extra_content = false;
     let mut found = elements.iter().enumerate().filter_map(|(index, e)| {
-        (CLOCK_CLASSES.contains(&e.class.as_str())
+        let matches_clock = CLOCK_CLASSES.contains(&e.class.as_str())
             && e.control_type == BUTTON
             && !e.offscreen
             && u32::try_from(e.process_id) == Ok(shell_pid)
             && has_child(index, "TimeInnerTextBlock")
-            && has_child(index, "DateInnerTextBlock")
-            && only_clock_text(index))
-        .then_some((index, e))
+            && has_child(index, "DateInnerTextBlock");
+        if matches_clock && !only_clock_text(index) {
+            extra_content = true;
+            return None;
+        }
+        matches_clock.then_some((index, e))
     });
-    let (index, candidate) = found.next()?;
+    let Some((index, candidate)) = found.next() else {
+        return Err(if extra_content {
+            Refusal::ExtraVisibleContent
+        } else {
+            Refusal::NoCandidate
+        });
+    };
     if found.next().is_some() {
-        return None; // Ambiguous: never pick one.
+        return Err(Refusal::MultipleCandidates);
     }
-    let rect = candidate.rect?;
+    let rect = candidate.rect.ok_or(Refusal::MissingClockRectangle)?;
     let neighbours: Vec<_> = elements
         .iter()
         .enumerate()
@@ -101,14 +139,14 @@ pub fn select(
     // visible content; a visible bell only joins the adjacency list.
     let needs_show_desktop = !secondary;
     if needs_show_desktop && !has_class("SystemTray.ShowDesktopButton") {
-        return None;
+        return Err(Refusal::MissingShowDesktop);
     }
     let measurable = neighbours.iter().all(|e| e.rect.is_some());
     let show_desktop = neighbours
         .iter()
         .find(|e| e.class == "SystemTray.ShowDesktopButton")
         .and_then(|e| e.rect);
-    Some(Candidate {
+    Ok(Candidate {
         rect,
         show_desktop,
         adjacent: neighbours.iter().filter_map(|e| e.rect).collect(),
@@ -191,22 +229,22 @@ mod tests {
         // Which bar is secondary comes from the caller's monitor identity, not
         // from a class sniff: the same inventory is accepted only when the
         // caller says the bar is secondary.
-        assert!(select(&secondary_tray(), 1234, true, true).is_some());
-        assert_eq!(select(&secondary_tray(), 1234, true, false), None);
+        assert!(select(&secondary_tray(), 1234, true, true).is_ok());
+        assert!(select(&secondary_tray(), 1234, true, false).is_err());
     }
 
     #[test]
     fn refuses_ambiguous_missing_or_foreign_candidates() {
         // Another process' lookalike.
-        assert_eq!(select(&tray(), 999, true, false), None);
+        assert!(select(&tray(), 999, true, false).is_err());
         // Missing time or date children.
         let mut no_date = tray();
         no_date.remove(4);
-        assert_eq!(select(&no_date, 1234, true, false), None);
+        assert!(select(&no_date, 1234, true, false).is_err());
         // Offscreen.
         let mut hidden = tray();
         hidden[2].offscreen = true;
-        assert_eq!(select(&hidden, 1234, true, false), None);
+        assert!(select(&hidden, 1234, true, false).is_err());
         // Two matching buttons are ambiguous, never "pick the first".
         let mut twin = tray();
         let len = twin.len();
@@ -218,19 +256,28 @@ mod tests {
         ));
         twin.push(element(Some(len), "TimeInnerTextBlock", "TextBlock", None));
         twin.push(element(Some(len), "DateInnerTextBlock", "TextBlock", None));
-        assert_eq!(select(&twin, 1234, true, false), None);
+        assert_eq!(
+            select(&twin, 1234, true, false),
+            Err(Refusal::MultipleCandidates)
+        );
         // A split clock whose bell is not UIA-visible is accepted.
         let mut no_bell = tray();
         no_bell.remove(5);
-        assert!(select(&no_bell, 1234, true, false).is_some());
+        assert!(select(&no_bell, 1234, true, false).is_ok());
         // Show Desktop missing: the primary bar's anchor is required.
         let mut no_desktop = tray();
         no_desktop.remove(6);
-        assert_eq!(select(&no_desktop, 1234, true, false), None);
+        assert_eq!(
+            select(&no_desktop, 1234, true, false),
+            Err(Refusal::MissingShowDesktop)
+        );
         // No measured rectangle.
         let mut unmeasured = tray();
         unmeasured[2].rect = None;
-        assert_eq!(select(&unmeasured, 1234, true, false), None);
+        assert_eq!(
+            select(&unmeasured, 1234, true, false),
+            Err(Refusal::MissingClockRectangle)
+        );
     }
 
     /// Stock x64 build 26200.9457 at 120 DPI (#21): taskbar [0,1140,1920,1200];
@@ -282,10 +329,13 @@ mod tests {
             "TextBlock",
             r(970, 744, 10, 20),
         ));
-        assert_eq!(select(&with_glyph, 1234, true, false), None);
+        assert_eq!(
+            select(&with_glyph, 1234, true, false),
+            Err(Refusal::ExtraVisibleContent)
+        );
         // The same glyph offscreen does not count as content.
         with_glyph.last_mut().unwrap().offscreen = true;
-        assert!(select(&with_glyph, 1234, true, false).is_some());
+        assert!(select(&with_glyph, 1234, true, false).is_ok());
     }
 
     #[test]
@@ -297,7 +347,7 @@ mod tests {
         // A merged button has no separate bell to anchor on.
         let mut no_neighbour_bell = merged_tray();
         no_neighbour_bell[1].class = "SystemTray.NormalButton".into();
-        assert!(select(&no_neighbour_bell, 1234, true, false).is_some());
+        assert!(select(&no_neighbour_bell, 1234, true, false).is_ok());
     }
 
     #[test]
@@ -310,13 +360,19 @@ mod tests {
             "TextBlock",
             r(1880, 1160, 20, 20),
         ));
-        assert_eq!(select(&with_glyph, 1234, true, false), None);
+        assert_eq!(
+            select(&with_glyph, 1234, true, false),
+            Err(Refusal::ExtraVisibleContent)
+        );
         // The same glyph offscreen does not count as content.
         with_glyph.last_mut().unwrap().offscreen = true;
-        assert!(select(&with_glyph, 1234, true, false).is_some());
+        assert!(select(&with_glyph, 1234, true, false).is_ok());
         let mut no_desktop = merged_tray();
         no_desktop.remove(5);
-        assert_eq!(select(&no_desktop, 1234, true, false), None);
+        assert_eq!(
+            select(&no_desktop, 1234, true, false),
+            Err(Refusal::MissingShowDesktop)
+        );
         // Split and merged candidates together are ambiguous.
         let mut both = merged_tray();
         let left = both.len();
@@ -328,7 +384,10 @@ mod tests {
         ));
         both.push(element(Some(left), "TimeInnerTextBlock", "TextBlock", None));
         both.push(element(Some(left), "DateInnerTextBlock", "TextBlock", None));
-        assert_eq!(select(&both, 1234, true, false), None);
+        assert_eq!(
+            select(&both, 1234, true, false),
+            Err(Refusal::MultipleCandidates)
+        );
     }
 
     /// Same build, second 96-DPI display (#21): the secondary taskbar's tray holds
@@ -371,11 +430,11 @@ mod tests {
         // The same tray on a primary taskbar still lacks its required anchor.
         let mut as_primary = secondary_tray();
         as_primary[0].class = "Shell_TrayWnd".into();
-        assert_eq!(select(&as_primary, 1234, true, false), None);
+        assert!(select(&as_primary, 1234, true, false).is_err());
         // A split button on a primary taskbar needs the anchor too.
         let mut split = secondary_tray();
         split[2].class = "SystemTray.OmniButtonLeft".into();
-        assert_eq!(select(&split, 1234, true, false), None);
+        assert!(select(&split, 1234, true, false).is_err());
         // Other visible content inside the merged button is still refused.
         let mut with_glyph = secondary_tray();
         with_glyph.push(element(
@@ -384,7 +443,10 @@ mod tests {
             "TextBlock",
             r(2020, 730, 16, 16),
         ));
-        assert_eq!(select(&with_glyph, 1234, true, false), None);
+        assert_eq!(
+            select(&with_glyph, 1234, true, false),
+            Err(Refusal::ExtraVisibleContent)
+        );
     }
 
     #[test]
@@ -414,11 +476,11 @@ mod tests {
                 r(2458, 695, 63, 16),
             ),
         ];
-        assert!(select(&elements, 1234, true, true).is_some());
+        assert!(select(&elements, 1234, true, true).is_ok());
         // The same inventory as a primary bar is still refused, but by the Show
         // Desktop anchor rather than by the bell.
         elements[0].class = "Shell_TrayWnd".into();
-        assert!(select(&elements, 1234, true, false).is_none());
+        assert!(select(&elements, 1234, true, false).is_err());
     }
 
     #[test]
@@ -456,10 +518,9 @@ mod tests {
         assert_eq!(Some(found.rect), r(2454, 672, 70, 48));
         assert_eq!(found.adjacent, vec![r(2528, 672, 24, 48).unwrap()]);
         assert!(found.exclusions_complete);
-        assert!(
-            !select(&elements, 1234, false, true)
-                .unwrap()
-                .exclusions_complete
+        assert_eq!(
+            select(&elements, 1234, false, true),
+            Err(Refusal::IncompleteInventory)
         );
         elements[4].rect = None;
         assert!(
@@ -468,18 +529,17 @@ mod tests {
                 .exclusions_complete
         );
         elements[4].offscreen = true;
-        assert!(select(&elements, 1234, true, false).is_none());
+        assert!(select(&elements, 1234, true, false).is_err());
         elements[4].offscreen = false;
         elements[0].class = "Shell_TrayWnd".into();
-        assert!(select(&elements, 1234, true, false).is_none());
+        assert!(select(&elements, 1234, true, false).is_err());
     }
 
     #[test]
     fn incomplete_inventory_or_unmeasured_neighbours_mark_exclusions_incomplete() {
-        assert!(
-            !select(&tray(), 1234, false, false)
-                .unwrap()
-                .exclusions_complete
+        assert_eq!(
+            select(&tray(), 1234, false, false),
+            Err(Refusal::IncompleteInventory)
         );
         let mut unmeasured = tray();
         unmeasured[5].rect = None;

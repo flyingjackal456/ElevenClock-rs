@@ -36,7 +36,7 @@ fn report(generation: u64, taskbars: u64) -> String {
         .map(|id| {
             let left = (id as i64 - 1) * -1920;
             format!(
-                r#"{{"id":{id},"hwnd":{hwnd},"taskbar":[{left},1032,1920,48],"monitor_id":{id},"monitor":[{left},0,1920,1080],"dpi":96,"primary":{primary},"visible":true,"clock":{{"rect":[{clock},1032,100,48],"adjacent":[[{edge},1032,20,48]],"exclusions_complete":true}}}}"#,
+                r#"{{"id":{id},"hwnd":{hwnd},"taskbar":[{left},1032,1920,48],"monitor_id":{id},"monitor":[{left},0,1920,1080],"dpi":96,"primary":{primary},"visible":true,"layout":[],"clock":{{"rect":[{clock},1032,100,48],"adjacent":[[{edge},1032,20,48]],"exclusions_complete":true}}}}"#,
                 hwnd = 0x10000 + id,
                 primary = id == 1,
                 clock = left + 1800,
@@ -45,7 +45,7 @@ fn report(generation: u64, taskbars: u64) -> String {
         })
         .collect();
     format!(
-        r#"{{"schema":2,"generation":{generation},"shell":{{"pid":4242,"started":133000000000000000}},"taskbars":[{}]}}"#,
+        r#"{{"schema":3,"generation":{generation},"shell":{{"pid":4242,"started":133000000000000000}},"taskbars":[{}]}}"#,
         taskbars.join(",")
     )
 }

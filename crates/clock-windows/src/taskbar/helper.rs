@@ -11,7 +11,7 @@
 //! process, which the parent terminates at its deadline.
 use super::{
     candidate::{self, CandidateElement},
-    probe,
+    layout, probe,
     protocol::{self, ClockRecord, Report, ShellRecord, TaskbarRecord},
 };
 use crate::bindings::{
@@ -60,34 +60,39 @@ fn report(generation: u64, mode: Mode) -> windows_core::Result<Report> {
         .iter()
         .map(|o| {
             let s = &o.snapshot;
-            let clock = (mode == Mode::Uia)
-                .then(|| {
-                    let elements: Vec<_> = o
-                        .uia
-                        .elements
-                        .iter()
-                        .map(|e| CandidateElement {
-                            parent: e.parent,
-                            automation_id: e.automation_id.clone(),
-                            class: e.class.clone(),
-                            control_type: e.control_type,
-                            process_id: e.process_id,
-                            offscreen: e.offscreen,
-                            rect: e.rect,
-                        })
-                        .collect();
-                    let complete = !o.uia.truncated
-                        && o.uia.failures.is_empty()
-                        && !o.native_inventory_incomplete;
-                    candidate::select(&elements, o.shell_pid, complete, !s.primary)
+            let elements: Vec<_> = o
+                .uia
+                .elements
+                .iter()
+                .map(|e| CandidateElement {
+                    parent: e.parent,
+                    automation_id: e.automation_id.clone(),
+                    class: e.class.clone(),
+                    control_type: e.control_type,
+                    process_id: e.process_id,
+                    offscreen: e.offscreen,
+                    rect: e.rect,
                 })
-                .flatten()
-                .map(|c| ClockRecord {
-                    rect: protocol::rect_to_wire(c.rect),
-                    show_desktop: c.show_desktop.map(protocol::rect_to_wire),
-                    adjacent: c.adjacent.into_iter().map(protocol::rect_to_wire).collect(),
-                    exclusions_complete: c.exclusions_complete,
-                });
+                .collect();
+            let complete =
+                !o.uia.truncated && o.uia.failures.is_empty() && !o.native_inventory_incomplete;
+            let selected = if mode == Mode::Uia {
+                candidate::select(&elements, o.shell_pid, complete, !s.primary)
+            } else {
+                Err(candidate::Refusal::NoUiaInventory)
+            };
+            let (clock, refusal) = match selected {
+                Ok(c) => (
+                    Some(ClockRecord {
+                        rect: protocol::rect_to_wire(c.rect),
+                        show_desktop: c.show_desktop.map(protocol::rect_to_wire),
+                        adjacent: c.adjacent.into_iter().map(protocol::rect_to_wire).collect(),
+                        exclusions_complete: c.exclusions_complete,
+                    }),
+                    None,
+                ),
+                Err(reason) => (None, Some(reason)),
+            };
             TaskbarRecord {
                 id: s.key.id.0,
                 hwnd: o.hwnd as u64,
@@ -98,6 +103,8 @@ fn report(generation: u64, mode: Mode) -> windows_core::Result<Report> {
                 primary: s.primary,
                 visible: s.visibility == clock_core::TaskbarVisibility::Visible,
                 clock,
+                refusal,
+                layout: layout::capture(&elements, o.shell_pid),
             }
         })
         .collect();

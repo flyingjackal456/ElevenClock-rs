@@ -30,6 +30,7 @@ use crate::{
     render::{Fit, Overflow, PixelSize, RenderError, WorstCase},
     settings_model::{FitProblem, LayoutCheck},
     support,
+    taskbar::protocol::RefusedClock,
     theme::{AppearanceTracker, SystemAppearance},
 };
 use clock_core::{
@@ -182,6 +183,7 @@ pub struct DiscoveryReport {
     /// Shell identity the helper observed; must still be current when delivered.
     pub shell: Option<ShellIdentity>,
     pub outcome: Result<Vec<TaskbarSnapshot>, DiscoveryFailure>,
+    pub refusals: BTreeMap<u64, RefusedClock>,
 }
 
 pub struct PaintContext<'a> {
@@ -360,6 +362,7 @@ pub struct TaskbarDiagnostic {
     pub strategy: DiscoveryStrategy,
     /// Whether clock-only bounds were proven for this taskbar.
     pub clock_located: bool,
+    pub refusal: Option<RefusedClock>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Diagnostics {
@@ -431,6 +434,7 @@ pub struct Runtime<P: Platform> {
     fit_cache: Option<FitCache>,
     shell: Option<ShellIdentity>,
     snapshots: BTreeMap<u64, TaskbarSnapshot>,
+    refusals: BTreeMap<u64, RefusedClock>,
     reported: HashMap<TaskbarKey, (TaskbarVisibility, bool)>,
     faults: HashMap<TaskbarKey, Reason>,
     relocation_seen: BTreeMap<u64, PhysicalRect>,
@@ -531,6 +535,7 @@ impl<P: Platform> Runtime<P> {
             theme_revision: 0,
             shell: None,
             snapshots: BTreeMap::new(),
+            refusals: BTreeMap::new(),
             reported: HashMap::new(),
             faults: HashMap::new(),
             relocation_seen: BTreeMap::new(),
@@ -668,7 +673,11 @@ impl<P: Platform> Runtime<P> {
         let mut lines: Vec<String> = Vec::new();
         let mut seen: BTreeMap<u64, String> = BTreeMap::new();
         for bar in &diagnostics.taskbars {
-            let summary = support::taskbar_summary(bar);
+            let mut summary = support::taskbar_summary(bar);
+            if let Some(refusal) = &bar.refusal {
+                summary.push_str(". Clock verification refused: ");
+                summary.push_str(refusal.reason.description());
+            }
             if self.logged.taskbars.get(&bar.key.id.0) != Some(&summary) {
                 lines.push(format!(
                     "{} taskbar {}: {summary}",
@@ -775,6 +784,7 @@ impl<P: Platform> Runtime<P> {
                     dpi: snapshot.dpi,
                     strategy: snapshot.strategy,
                     clock_located: snapshot.clock_rect.is_some(),
+                    refusal: self.refusals.get(&key.id.0).cloned(),
                 }
             })
             .collect();
@@ -907,6 +917,7 @@ impl<P: Platform> Runtime<P> {
             // registration fails quietly and the next poll or `TaskbarCreated` retries.
             self.platform.restore_tray();
             self.snapshots.clear();
+            self.refusals.clear();
             self.reported.clear();
             self.faults.clear();
             self.relocation_seen.clear();
@@ -1134,7 +1145,7 @@ impl<P: Platform> Runtime<P> {
             self.unverified_retry.reset();
             self.settle_due = None;
             let generation = self.state().generation();
-            self.accept(generation, Vec::new());
+            self.accept(generation, Vec::new(), BTreeMap::new());
             return;
         }
         // Look at the live shell first: a result for a replaced Explorer must not
@@ -1179,7 +1190,7 @@ impl<P: Platform> Runtime<P> {
                 } else {
                     self.unverified_retry.reset();
                 }
-                self.accept(generation, snapshots);
+                self.accept(generation, snapshots, report.refusals);
                 if std::mem::take(&mut self.topology_dirty) {
                     self.topology_changed();
                 }
@@ -1193,7 +1204,7 @@ impl<P: Platform> Runtime<P> {
                 self.last_failure = Some(failure);
                 // Fail closed: an authoritative empty batch removes every overlay
                 // and releases the reducer's "discovery pending" state.
-                self.accept(generation, Vec::new());
+                self.accept(generation, Vec::new(), BTreeMap::new());
                 if !self.discovery_disabled {
                     let now = self.platform.monotonic();
                     self.retry.failed(now);
@@ -1203,7 +1214,13 @@ impl<P: Platform> Runtime<P> {
         }
     }
 
-    fn accept(&mut self, generation: ShellGeneration, snapshots: Vec<TaskbarSnapshot>) {
+    fn accept(
+        &mut self,
+        generation: ShellGeneration,
+        snapshots: Vec<TaskbarSnapshot>,
+        refusals: BTreeMap<u64, RefusedClock>,
+    ) {
+        self.refusals = refusals;
         self.platform.note_taskbars(&snapshots);
         self.discovery_completed = self.discovery_completed.wrapping_add(1);
         let previous = std::mem::take(&mut self.reported);
@@ -1428,7 +1445,7 @@ impl<P: Platform> Runtime<P> {
 
     fn disabled_discovery_reply(&mut self, generation: ShellGeneration) {
         self.in_flight = None;
-        self.accept(generation, Vec::new());
+        self.accept(generation, Vec::new(), BTreeMap::new());
     }
 
     fn quit(&mut self) {
@@ -1441,6 +1458,7 @@ impl<P: Platform> Runtime<P> {
             self.finished = true;
             self.in_flight = None;
             self.snapshots.clear();
+            self.refusals.clear();
             self.platform.stop();
         }
     }

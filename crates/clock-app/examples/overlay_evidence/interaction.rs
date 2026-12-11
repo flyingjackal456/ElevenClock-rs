@@ -106,7 +106,7 @@ pub fn discover(generation: u64, all: bool) -> Result<Vec<ExperimentSlot>> {
             !record.native_inventory_incomplete,
             !record.snapshot.primary,
         )
-        .ok_or_else(rejected)?;
+        .map_err(|_| rejected())?;
         if !selected.exclusions_complete {
             return Err(rejected());
         }
