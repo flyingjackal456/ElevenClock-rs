@@ -12,6 +12,44 @@
 mod generated;
 
 pub use generated::*;
+// TEMPORARY memory-composition probe (option 2): the generated wrapper takes
+// PROCESS_MEMORY_COUNTERS (no PrivateUsage); an EX-shaped buffer satisfies it.
+#[repr(C)]
+pub struct MemoryCountsEx {
+    pub cb: u32,
+    pub page_fault_count: u32,
+    pub working_set_size: usize,
+    pub peak_working_set_size: usize,
+    pub quota_paged_pool_usage: usize,
+    pub quota_non_paged_pool_usage: usize,
+    pub pagefile_usage: usize,
+    pub peak_pagefile_usage: usize,
+    pub private_usage: usize,
+}
+
+/// `(private_usage, working_set_size)` of this process, for the probe.
+pub fn memory_counts_ex() -> Option<(usize, usize)> {
+    let mut counts: MemoryCountsEx = unsafe { core::mem::zeroed() };
+    counts.cb = core::mem::size_of::<MemoryCountsEx>() as u32;
+    let ok = unsafe {
+        GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            (&mut counts as *mut MemoryCountsEx).cast(),
+            counts.cb,
+        )
+    };
+    ok.as_bool()
+        .then_some((counts.private_usage, counts.working_set_size))
+}
+
+/// TEMPORARY probe line: private/working bytes of this process.
+pub fn footprint(tag: &str) {
+    if let Some((private, working)) = memory_counts_ex() {
+        crate::logging::log(&format!(
+            "footprint: {tag} private={private} working={working}"
+        ));
+    }
+}
 
 // The default metadata has no `UIAutomationCore.dll` exports or UIA id constants
 // (UIAutomationClient.h/UIAutomationCoreApi.h), and no KnownFolders.h GUIDs.

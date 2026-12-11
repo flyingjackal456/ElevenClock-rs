@@ -145,6 +145,8 @@ struct PaintState {
 }
 
 pub struct NativePlatform {
+    // TEMPORARY probe: keys whose first paint has been footprinted.
+    probed: std::collections::HashSet<TaskbarKey>,
     host: HWND,
     started: Instant,
     // Overlays first: windows are destroyed before the class guard unregisters.
@@ -452,6 +454,7 @@ impl Platform for NativePlatform {
             .ok_or_else(|| "taskbar window is no longer current".to_string())?;
         let overlay =
             Overlay::create(&self.renderer, taskbar, bounds, strip).map_err(|e| e.to_string())?;
+        crate::bindings::footprint("overlay create");
         self.placements.insert(key, (bounds, strip));
         self.overlays.insert(key, overlay);
         Ok(())
@@ -474,6 +477,9 @@ impl Platform for NativePlatform {
         self.placements.remove(&key);
     }
     fn paint(&mut self, key: TaskbarKey, context: &PaintContext<'_>) -> PaintResult {
+        if self.probed.insert(key) {
+            crate::bindings::footprint("first paint");
+        }
         let layout = self.layout(key);
         let Some(dpi) = self.info.get(&key).map(|i| i.dpi) else {
             return PaintResult::Failed("taskbar metadata unavailable".into());
@@ -920,9 +926,11 @@ pub fn run<S: PreferencesStore>(
         overlay_failures: Vec::new(),
         sampled: None,
         sampled_appearance: None,
+        probed: std::collections::HashSet::new(),
         placements: HashMap::new(),
         repaint_epoch: REPAINT_EPOCH.load(Ordering::Relaxed),
     };
+    crate::bindings::footprint("startup");
     let mut runtime = Runtime::new(platform, initial);
     runtime.start();
     settings.service_updates(&mut runtime);

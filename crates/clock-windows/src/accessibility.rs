@@ -153,6 +153,7 @@ pub struct ClockAccessible {
 }
 impl ClockAccessible {
     pub fn new(window: HWND) -> Self {
+        crate::bindings::footprint("provider new");
         let shared = Arc::new(Shared {
             window: window as usize as u64,
             name: Mutex::new(String::new()),
