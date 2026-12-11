@@ -182,7 +182,7 @@ Last update check: not checked
 Startup: off
 
 Clock replacement: Active on some taskbars
-Summary: The ElevenClock-rs clock is showing on 1 of 2 taskbars. The Windows clock remains on the others. Taskbar 2: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry.
+Summary: The ElevenClock-rs clock is showing on 1 of 2 taskbars. The Windows clock remains on the others. Taskbar 2: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry. If it persists, go to Settings → Support → Copy diagnostics.
 Paused by user: no
 Windows Explorer running: yes
 Taskbar discovery: last attempt succeeded
@@ -191,7 +191,7 @@ Taskbars: 2
 1. Primary taskbar: clock replaced
    Monitor: 1920x1080 px at (0, 0), DPI 144 (150%)
    Discovery strategy: UI Automation; clock located: yes
-2. Secondary taskbar: Windows clock in use: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry
+2. Secondary taskbar: Windows clock in use: ElevenClock-rs could not verify where the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose Check taskbars again from the clock or tray menu to retry. If it persists, go to Settings → Support → Copy diagnostics
    Monitor: 2560x1440 px at (-2560, 0), DPI 96 (100%)
    Discovery strategy: native child windows; clock located: no
    Clock verification refused: extra visible content in the clock button

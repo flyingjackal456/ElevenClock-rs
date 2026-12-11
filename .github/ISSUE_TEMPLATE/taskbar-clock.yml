@@ -1,0 +1,18 @@
+name: Taskbar clock problem
+description: Report a taskbar where ElevenClock-rs could not verify or replace the Windows clock.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe which taskbar was affected, what you were doing, and what happened after choosing Check taskbars again from the clock or tray menu.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In ElevenClock-rs, open Settings → Support → Copy diagnostics. Review the report and paste it here. GitHub issues are public.
+      render: text
+    validations:
+      required: true

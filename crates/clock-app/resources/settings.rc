@@ -180,5 +180,7 @@ BEGIN
     LTEXT "Report &text that Copy diagnostics will copy:", -1, 4, 90, 316, 10
     EDITTEXT 1503, 4, 101, 316, 70, ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON "Copy &diagnostics", 1504, 4, 175, 80, 14, WS_TABSTOP
+    PUSHBUTTON "Re&port a problem", 1506, 90, 175, 85, 14, WS_TABSTOP
+    LTEXT "Share diagnostics with your IT administrator.", 1507, 90, 176, 230, 12, NOT WS_VISIBLE
     LTEXT "", 1505, 4, 192, 316, 14
 END

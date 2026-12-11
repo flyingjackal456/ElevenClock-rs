@@ -2275,7 +2275,7 @@ fn only_state_transitions_are_logged_never_repaints_or_ticks() {
             "primary taskbar 1: clock replaced".to_owned(),
             "secondary taskbar 2: Windows clock in use: ElevenClock-rs could not verify where \
              the Windows clock is on this taskbar, so it leaves the Windows clock alone. Choose \
-             Check taskbars again from the clock or tray menu to retry"
+             Check taskbars again from the clock or tray menu to retry. If it persists, go to Settings → Support → Copy diagnostics"
                 .to_owned(),
         ]
     );

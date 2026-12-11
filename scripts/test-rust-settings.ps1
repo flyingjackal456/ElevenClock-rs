@@ -457,7 +457,7 @@ try {
     $pageRect = New-Object SettingsNative+Rect
     [SettingsNative]::GetWindowRect((Control $window 0 $PAGE.Support), [ref]$pageRect) | Out-Null
     $rects = @{}
-    foreach ($id in 1501, 1502, 1503, 1504, 1505) {
+    foreach ($id in 1501, 1502, 1503, 1504, 1505, 1506) {
         $r = New-Object SettingsNative+Rect
         [SettingsNative]::GetWindowRect((Control $window $PAGE.Support $id), [ref]$r) | Out-Null
         Assert (($r.Left -ge $pageRect.Left) -and ($r.Top -ge $pageRect.Top) -and ($r.Right -le $pageRect.Right) -and ($r.Bottom -le $pageRect.Bottom)) "Support control $id lies outside its page"
@@ -473,7 +473,7 @@ try {
     # What a screen reader is given: a name, a role and keyboard focusability. Edits are
     # named by the label before them; this is the data Narrator speaks, not its speech.
     $names = [ordered]@{}
-    foreach ($entry in @(@(1501, 'status', 'Status*'), @(1502, 'refresh', 'Refresh status'), @(1503, 'report', 'Report text*'), @(1504, 'copy', 'Copy diagnostics'))) {
+    foreach ($entry in @(@(1501, 'status', 'Status*'), @(1502, 'refresh', 'Refresh status'), @(1503, 'report', 'Report text*'), @(1504, 'copy', 'Copy diagnostics'), @(1506, 'fileIssue', 'Report a problem'))) {
         $handle = Control $window $PAGE.Support $entry[0]
         $names[$entry[1]] = [SettingsNative]::AccessibleName($handle)
         Assert ($names[$entry[1]] -like $entry[2]) "Support $($entry[1]) accessible name was '$($names[$entry[1]])', expected '$($entry[2])'"
@@ -482,8 +482,8 @@ try {
     $steps.supportAccessibleNames = ($names.GetEnumerator() | ForEach-Object { "$($_.Key)='$($_.Value)'" }) -join '; '
     # Refresh status answers within the bound and never leaves the dialog busy.
     $feedback = Control $window $PAGE.Support 1505
-    # Keyboard only: Tab walks status, Refresh, report and Copy; Alt+F presses Refresh.
-    $supportOrder = 1501, 1502, 1503, 1504
+    # Keyboard only: Tab walks status, Refresh, report, Copy and Report a problem; Alt+F presses Refresh.
+    $supportOrder = 1501, 1502, 1503, 1504, 1506
     $actual = @()
     1..$supportOrder.Count | ForEach-Object { Press 9; $actual += Focused-Id $window }
     Assert (($actual -join ',') -eq ($supportOrder -join ',')) "Support tab order was $($actual -join ',') but expected $($supportOrder -join ',')"

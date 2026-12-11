@@ -119,6 +119,8 @@ pub const ID_SUPPORT_REFRESH: i32 = 1502;
 pub const ID_SUPPORT_REPORT: i32 = 1503;
 pub const ID_SUPPORT_COPY: i32 = 1504;
 const ID_SUPPORT_FEEDBACK: i32 = 1505;
+const ID_SUPPORT_FILE_ISSUE: i32 = 1506;
+const ID_SUPPORT_CONTACT_IT: i32 = 1507;
 
 const EN_CHANGE: u32 = 0x0300;
 
@@ -610,6 +612,17 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                     },
                 );
             }
+        }
+        // SAFETY: exactly one of these controls is visible in the Support page.
+        unsafe {
+            let _ = ShowWindow(
+                control(dialog, PAGE_SUPPORT, ID_SUPPORT_FILE_ISSUE),
+                if managed { SW_HIDE } else { SW_SHOW },
+            );
+            let _ = ShowWindow(
+                control(dialog, PAGE_SUPPORT, ID_SUPPORT_CONTACT_IT),
+                if managed { SW_SHOW } else { SW_HIDE },
+            );
         }
         if managed {
             self.cancel_update();
@@ -1280,6 +1293,33 @@ impl<S: PreferencesStore> SettingsWindow<S> {
         self.support_feedback(dialog, &copy_message(result));
     }
 
+    fn open_problem_form(&self, dialog: HWND) {
+        if managed::detect() {
+            self.support_feedback(dialog, "Share diagnostics with your IT administrator.");
+            return;
+        }
+        // SAFETY: the dialog is ours and the verb and URL are static UTF-16 strings.
+        // The URL contains no report text or system details.
+        let result = unsafe {
+            ShellExecuteW(
+                Some(dialog),
+                w!("open"),
+                w!(
+                    "https://github.com/tjorim/ElevenClock-rs/issues/new?template=taskbar-clock.yml"
+                ),
+                None,
+                None,
+                SW_SHOWNORMAL,
+            )
+        };
+        let message = if result as isize <= 32 {
+            "Could not open GitHub. Open ElevenClock-rs Issues in your browser."
+        } else {
+            "Use Copy diagnostics and paste the report into the GitHub form."
+        };
+        self.support_feedback(dialog, message);
+    }
+
     /// Call after the runtime has handled the pending work: shows a new discovery
     /// answer on the Support page and ends a Refresh status that has waited long
     /// enough.
@@ -1709,6 +1749,7 @@ impl<S: PreferencesStore> SettingsWindow<S> {
                 (ID_STARTUP_REPAIR, 0) => self.change_startup(dialog, StartupAction::Repair),
                 (ID_SUPPORT_REFRESH, _) => self.start_refresh(dialog, runtime),
                 (ID_SUPPORT_COPY, _) => self.copy_report(dialog),
+                (ID_SUPPORT_FILE_ISSUE, 0) => self.open_problem_form(dialog),
                 (ID_PRESET, code) if code == CBN_SELCHANGE as u32 => {
                     let selected = send(
                         control(dialog, PAGE_DATE, ID_PRESET),

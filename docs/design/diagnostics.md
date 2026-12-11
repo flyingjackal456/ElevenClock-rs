@@ -12,8 +12,9 @@ Settings → **Support** (reachable by `Ctrl+PageDown` or the tab strip) looks l
 | **Refresh status** (`Alt+F`) | Asks for a fresh, bounded discovery. The window stays responsive; the line below the page says "Checking the taskbars...", then "Status refreshed." |
 | **Report text that Copy diagnostics will copy** (read-only, selectable) | Exactly the text that will be copied |
 | **Copy diagnostics** (`Alt+D`) | Writes that text to the clipboard **only on this click**. The line below the page says "Diagnostics copied to the clipboard." or what went wrong |
+| **Report a problem** (`Alt+P`) | Opens the public GitHub taskbar clock issue form in the default browser. Use Copy diagnostics and paste the report into the form yourself. Managed installs show a reminder to share diagnostics with the IT administrator in this space |
 
-Tab order on the page: status, Refresh status, report, Copy diagnostics. The result line
+Tab order on the page is status, Refresh status, report, Copy diagnostics, then Report a problem when available. The result line
 raises a screen-reader alert (`EVENT_SYSTEM_ALERT`) whenever it changes, the same way
 Settings' main status line does.
 
@@ -25,7 +26,7 @@ Settings' main status line does.
 | Active on some taskbars | At least one but not all selected taskbars | Names each remaining taskbar and why |
 | Active, clock hidden for now | Hidden by design (full screen, locked, taskbar auto-hidden) | It returns by itself |
 | Paused | The user paused from the clock/tray menu | Choose Resume |
-| Windows clock in use | Position unverified, unusable geometry, text does not fit, draw/placement failure, calendar action failed, discovery failed, Explorer not running, discovery turned off | One actionable sentence per cause: shorter format or smaller font, Pause then Resume, restart Explorer, Exit and start again, Check taskbars again from the clock or tray menu |
+| Windows clock in use | Position unverified, unusable geometry, text does not fit, draw/placement failure, calendar action failed, discovery failed, Explorer not running, discovery turned off | One actionable sentence per cause: shorter format or smaller font, Pause then Resume, restart Explorer, Exit and start again, Check taskbars again from the clock or tray menu, then open Settings → Support → Copy diagnostics if it persists |
 | Looking for the taskbar | Discovery has not answered yet | Wait |
 
 ## The report
@@ -93,8 +94,9 @@ records the refusal reason when it changes.
   There is no telemetry, upload or crash reporter. The app's only network request is
   **Check now** in Settings or automatic checks after explicit opt-in (off by default)
   ([ADR 0003](../adr/0003-update-checks.md));
-  managed copies never check GitHub. GitHub receives the IP and app version, never
-  the report. Diagnostics record manual only, automatic, or disabled (managed), and the last
+  managed copies never check GitHub. The Report a problem button opens a fixed browser URL.
+  The report is shared only if the user submits it. Diagnostics record manual only, automatic,
+  or disabled (managed), and the last
   result kind only, without
   URLs, response bodies, headers, IPs or raw network errors.
 
