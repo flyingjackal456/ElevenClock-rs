@@ -80,3 +80,9 @@ The script cannot see timer-wake or discovery rates.
 - **`K32GetProcessMemoryInfo` rejects its documented sizes there.** Both the plain and the
   EX counter sizes were refused with `ERROR_INSUFFICIENT_BUFFER` (122) on 26200; a
   512-byte buffer is accepted. A probe that trusts the documented struct sizes reads nothing.
+- **Resource sampler soak on the docked three-monitor machine.** 57 samples over ~10 minutes
+  on the home dock with three overlays: private working set 26.28-26.97 MiB, under the
+  script's 40 MiB target; slope +2.3 MiB/h, a slight climb that a ten-minute soak cannot
+  separate from heap settling or sampling noise. Handles (669->655) and threads (41->36)
+  fall as the process settles; GDI objects, user objects and top-level windows are flat.
+  CPU 0.008% of machine against the 0.2% target. A longer soak would separate the climb.
