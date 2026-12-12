@@ -86,3 +86,6 @@ The script cannot see timer-wake or discovery rates.
   separate from heap settling or sampling noise. Handles (669->655) and threads (41->36)
   fall as the process settles; GDI objects, user objects and top-level windows are flat.
   CPU 0.008% of machine against the 0.2% target. A longer soak would separate the climb.
+  Machine: HP ZBook Fury G1i, Windows 11 Enterprise 25H2 build 26200 (UBR 9974), three
+  1920x1200 panels at 96 DPI - the same OS build as the work machine, so the counter
+  quirk above is a build property, not a machine one.
