@@ -30,22 +30,36 @@ pub struct MemoryCountsEx {
 /// `(private_usage, working_set_size)` of this process, for the probe.
 pub fn memory_counts_ex() -> Result<(usize, usize), Vec<String>> {
     let mut errs = Vec::new();
-    for cb in [core::mem::size_of::<MemoryCountsEx>() as u32, 56] {
-        let mut counts: MemoryCountsEx = unsafe { core::mem::zeroed() };
-        counts.cb = cb;
-        let ok = unsafe {
-            GetProcessMemoryInfo(
-                GetCurrentProcess(),
-                (&mut counts as *mut MemoryCountsEx).cast(),
-                cb,
-            )
-        };
-        if ok.as_bool() {
-            return Ok((counts.private_usage, counts.working_set_size));
-        }
-        errs.push(format!("cb{cb}=gle{}", unsafe { GetLastError() } as i32));
+    // A generous buffer: cb cannot be "too small" for a 512-byte area, so a
+    // failure here indicts the call, not the size. PrivateUsage sits at offset 56.
+    let mut buf = [0u64; 64];
+    buf[0] = 512;
+    let ok = unsafe {
+        GetProcessMemoryInfo(GetCurrentProcess(), buf.as_mut_ptr().cast(), buf[0] as u32)
+    };
+    if ok.as_bool() {
+        return Ok((buf[7] as usize, buf[1] as usize));
+    }
+    errs.push(format!("cb512=gle{}", unsafe { GetLastError() } as i32));
+    // Independent cross-check: working set only, no size argument anywhere.
+    let mut min = 0usize;
+    let mut max = 0usize;
+    let ws = unsafe { GetProcessWorkingSetSizeEx(GetCurrentProcess(), &mut min, &mut max) };
+    if ws.as_bool() {
+        errs.push(format!("ws=ok min={min} max={max}"));
+    } else {
+        errs.push(format!("ws=gle{}", unsafe { GetLastError() } as i32));
     }
     Err(errs)
+}
+
+#[link(name = "Psapi")]
+unsafe extern "system" {
+    fn GetProcessWorkingSetSizeEx(
+        process: HANDLE,
+        quantized_limits: *mut usize,
+        peak_limits: *mut usize,
+    ) -> windows_core::BOOL;
 }
 
 /// TEMPORARY probe: `GetLastError` for the counts call, when it fails.
