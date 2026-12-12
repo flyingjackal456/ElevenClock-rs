@@ -72,3 +72,11 @@ The script cannot see timer-wake or discovery rates.
 - **External minimize.** A tool that minimizes the overlay from another process (some
   screen-control tools do) used to latch an overflow; the overlay now restores itself, but
   only this one tool was tried.
+- **Overlay memory on a software-rendering dock.** On the docked work machine (DisplayLink,
+  Windows 11 26200) private commit steps up once, by ~52 MB, when the second overlay window
+  and its Direct2D surface are created; each further overlay costs ~1 MB private and a few MB
+  resident. The ~26 MB Task Manager shows is the resident view, not the commit charge, and
+  Windows trims most of the step again. Not investigated on a GPU path.
+- **`K32GetProcessMemoryInfo` rejects its documented sizes there.** Both the plain and the
+  EX counter sizes were refused with `ERROR_INSUFFICIENT_BUFFER` (122) on 26200; a
+  512-byte buffer is accepted. A probe that trusts the documented struct sizes reads nothing.
