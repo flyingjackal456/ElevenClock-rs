@@ -46,8 +46,13 @@ pub fn memory_counts_ex() -> Option<(usize, usize)> {
 /// the rotating log and, bypassing it, straight to `<app data>\footprint.txt`, so a
 /// logging-init surprise cannot hide the measurement.
 pub fn footprint(tag: &str) {
-    if let Some((private, working)) = memory_counts_ex() {
-        let line = format!("footprint: {tag} private={private} working={working}");
+    {
+        let line = match memory_counts_ex() {
+            Some((private, working)) => {
+                format!("footprint: {tag} private={private} working={working}")
+            }
+            None => format!("footprint: {tag} counts-unavailable"),
+        };
         crate::logging::log(&line);
         if let Ok(dir) = crate::preferences_store::app_data_dir() {
             use std::io::Write;
