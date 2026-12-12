@@ -28,7 +28,8 @@ pub struct MemoryCountsEx {
 }
 
 /// `(private_usage, working_set_size)` of this process, for the probe.
-pub fn memory_counts_ex() -> Option<(usize, usize)> {
+pub fn memory_counts_ex() -> Result<(usize, usize), Vec<String>> {
+    let mut errs = Vec::new();
     for cb in [core::mem::size_of::<MemoryCountsEx>() as u32, 56] {
         let mut counts: MemoryCountsEx = unsafe { core::mem::zeroed() };
         counts.cb = cb;
@@ -40,10 +41,11 @@ pub fn memory_counts_ex() -> Option<(usize, usize)> {
             )
         };
         if ok.as_bool() {
-            return Some((counts.private_usage, counts.working_set_size));
+            return Ok((counts.private_usage, counts.working_set_size));
         }
+        errs.push(format!("cb{cb}=gle{}", unsafe { GetLastError() } as i32));
     }
-    None
+    Err(errs)
 }
 
 /// TEMPORARY probe: `GetLastError` for the counts call, when it fails.
@@ -57,13 +59,10 @@ pub fn last_error() -> i32 {
 pub fn footprint(tag: &str) {
     {
         let line = match memory_counts_ex() {
-            Some((private, working)) => {
+            Ok((private, working)) => {
                 format!("footprint: {tag} private={private} working={working}")
             }
-            None => format!(
-                "footprint: {tag} counts-unavailable gle={}",
-                crate::bindings::last_error()
-            ),
+            Err(errs) => format!("footprint: {tag} counts-unavailable {}", errs.join(" ")),
         };
         crate::logging::log(&line);
         if let Ok(dir) = crate::preferences_store::app_data_dir() {
