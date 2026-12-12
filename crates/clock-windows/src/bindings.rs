@@ -42,12 +42,23 @@ pub fn memory_counts_ex() -> Option<(usize, usize)> {
         .then_some((counts.private_usage, counts.working_set_size))
 }
 
-/// TEMPORARY probe line: private/working bytes of this process.
+/// TEMPORARY probe line: private/working bytes of this process. Written both to
+/// the rotating log and, bypassing it, straight to `<app data>\footprint.txt`, so a
+/// logging-init surprise cannot hide the measurement.
 pub fn footprint(tag: &str) {
     if let Some((private, working)) = memory_counts_ex() {
-        crate::logging::log(&format!(
-            "footprint: {tag} private={private} working={working}"
-        ));
+        let line = format!("footprint: {tag} private={private} working={working}");
+        crate::logging::log(&line);
+        if let Ok(dir) = crate::preferences_store::app_data_dir() {
+            use std::io::Write;
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(dir.join("footprint.txt"))
+            {
+                let _ = writeln!(file, "{line}");
+            }
+        }
     }
 }
 
