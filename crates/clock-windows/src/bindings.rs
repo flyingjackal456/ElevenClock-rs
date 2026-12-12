@@ -29,17 +29,26 @@ pub struct MemoryCountsEx {
 
 /// `(private_usage, working_set_size)` of this process, for the probe.
 pub fn memory_counts_ex() -> Option<(usize, usize)> {
-    let mut counts: MemoryCountsEx = unsafe { core::mem::zeroed() };
-    counts.cb = core::mem::size_of::<MemoryCountsEx>() as u32;
-    let ok = unsafe {
-        GetProcessMemoryInfo(
-            GetCurrentProcess(),
-            (&mut counts as *mut MemoryCountsEx).cast(),
-            counts.cb,
-        )
-    };
-    ok.as_bool()
-        .then_some((counts.private_usage, counts.working_set_size))
+    for cb in [core::mem::size_of::<MemoryCountsEx>() as u32, 56] {
+        let mut counts: MemoryCountsEx = unsafe { core::mem::zeroed() };
+        counts.cb = cb;
+        let ok = unsafe {
+            GetProcessMemoryInfo(
+                GetCurrentProcess(),
+                (&mut counts as *mut MemoryCountsEx).cast(),
+                cb,
+            )
+        };
+        if ok.as_bool() {
+            return Some((counts.private_usage, counts.working_set_size));
+        }
+    }
+    None
+}
+
+/// TEMPORARY probe: `GetLastError` for the counts call, when it fails.
+pub fn last_error() -> i32 {
+    unsafe { GetLastError() as i32 }
 }
 
 /// TEMPORARY probe line: private/working bytes of this process. Written both to
@@ -51,7 +60,10 @@ pub fn footprint(tag: &str) {
             Some((private, working)) => {
                 format!("footprint: {tag} private={private} working={working}")
             }
-            None => format!("footprint: {tag} counts-unavailable"),
+            None => format!(
+                "footprint: {tag} counts-unavailable gle={}",
+                crate::bindings::last_error()
+            ),
         };
         crate::logging::log(&line);
         if let Ok(dir) = crate::preferences_store::app_data_dir() {
